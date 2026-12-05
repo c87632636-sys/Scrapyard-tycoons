@@ -137,7 +137,7 @@ func _environment() -> void:
 	environment.tonemap_exposure = 0.9
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.78, 0.88, 1.0)
-	environment.fog_density = 0.0016
+	environment.fog_density = 0.0028
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)

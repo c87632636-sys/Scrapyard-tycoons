@@ -21,7 +21,9 @@ static func mat(colour: Color, glow := 0.0, rough := 0.9, tex := "") -> Standard
 			m.albedo_texture = load("res://assets/tex/%s.png" % tex)
 			m.normal_enabled = true
 			m.normal_texture = load("res://assets/tex/%s_n.png" % tex)
-			m.normal_scale = 0.8
+			m.normal_scale = 0.3
+			m.roughness = 1.0
+			m.metallic_specular = 0.05
 			m.uv1_triplanar = true
 			m.uv1_world_triplanar = true
 			m.uv1_scale = Vector3.ONE / float(TEX_SIZE.get(tex, 3.0))

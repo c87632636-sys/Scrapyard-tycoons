@@ -43,7 +43,7 @@ func setup(g: Game) -> void:
 	top.add_child(_clock)
 	# right: the phone
 	var phone := PanelContainer.new()
-	phone.add_theme_stylebox_override("panel", Ui.box(Color(0.05, 0.06, 0.08, 0.78), Color(0.7, 0.7, 0.75, 0.6), 2))
+	phone.add_theme_stylebox_override("panel", glass())
 	phone.anchor_left = 1.0
 	phone.anchor_right = 1.0
 	phone.offset_left = -360
@@ -57,13 +57,13 @@ func setup(g: Game) -> void:
 	phone_box.add_child(_jobs)
 	# minimap bottom left
 	_map = Control.new()
-	_map.custom_minimum_size = Vector2(190, 190)
+	_map.custom_minimum_size = Vector2(220, 220)
 	_map.clip_contents = true
 	_map.anchor_top = 1.0
 	_map.anchor_bottom = 1.0
 	_map.offset_left = 20
-	_map.offset_top = -210
-	_map.offset_right = 210
+	_map.offset_top = -240
+	_map.offset_right = 240
 	_map.offset_bottom = -20
 	_map.draw.connect(_draw_map)
 	root.add_child(_map)
@@ -95,7 +95,7 @@ func setup(g: Game) -> void:
 	root.add_child(_toasts)
 	# the pop-up card
 	_popup = PanelContainer.new()
-	_popup.add_theme_stylebox_override("panel", Ui.box(Color(0.04, 0.05, 0.07, 0.92), Color(0.9, 0.9, 0.95, 0.8), 2))
+	_popup.add_theme_stylebox_override("panel", glass(0.92, 18))
 	_popup.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_popup.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_popup.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -107,6 +107,18 @@ func setup(g: Game) -> void:
 	game.toast.connect(show_toast)
 	game.receipt.connect(_show_receipt)
 	game.day_ended.connect(_show_day)
+
+
+static func glass(alpha := 0.74, radius := 16) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.07, 0.09, alpha)
+	style.border_color = Color(1, 1, 1, 0.16)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.set_content_margin_all(14)
+	style.shadow_color = Color(0, 0, 0, 0.45)
+	style.shadow_size = 12
+	return style
 
 
 func show_toast(text: String, colour: Color) -> void:
@@ -228,39 +240,67 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _draw_map() -> void:
 	var size_: Vector2 = _map.size
-	_map.draw_rect(Rect2(Vector2.ZERO, size_), Color(0.05, 0.07, 0.08, 0.7))
-	_map.draw_rect(Rect2(Vector2.ZERO, size_), Color(0.8, 0.8, 0.85, 0.6), false, 2.0)
-	var me_pos := game.me_avatar().pos if game.avatars.has(game.me) else Vector3.ZERO
-	if game.me_avatar().room != 0:
+	var rect := Rect2(Vector2.ZERO, size_)
+	_map.draw_style_box(glass(1.0, 18), rect)
+	var inner := rect.grow(-3.0)
+	var inside_room: bool = game.me_avatar().room != 0
+	if inside_room:
+		_map.draw_string(ThemeDB.fallback_font, Vector2(14, size_.y * 0.5), "INDOORS", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.7, 0.7, 0.75))
 		return
-	var focus := Vector2(game.van.pos.x, game.van.pos.z) if game.me_avatar().seat >= 0 else Vector2(me_pos.x, me_pos.z)
-	var scale_ := 0.9
+	var me_pos := game.me_avatar().pos
+	var driving: bool = game.me_avatar().seat >= 0
+	var focus := Vector2(game.van.pos.x, game.van.pos.z) if driving else Vector2(me_pos.x, me_pos.z)
+	var scale_ := 1.1 if not driving else 0.7
 	var to_map := func(p: Vector3) -> Vector2:
 		return size_ * 0.5 + (Vector2(p.x, p.z) - focus) * scale_
 	var half := City.extent()
-	# the street grid
+	_map.draw_rect(inner, Color(0.74, 0.8, 0.68))
+	# pavements, then roads, then the buildings
+	for bx in range(-City.HALF, City.HALF + 1):
+		for bz in range(-City.HALF, City.HALF + 1):
+			var c: Vector2 = to_map.call(Vector3(bx * City.CELL, 0, bz * City.CELL))
+			var r := City.BLOCK * scale_
+			_map.draw_rect(Rect2(c - Vector2(r, r) * 0.5, Vector2(r, r)), Color(0.86, 0.85, 0.82))
 	for k in range(-City.HALF - 1, City.HALF + 1):
 		var s := City.street_at(k)
+		var w := City.ROAD * scale_
 		var a: Vector2 = to_map.call(Vector3(-half, 0, s))
 		var b: Vector2 = to_map.call(Vector3(half, 0, s))
-		_map.draw_line(a, b, Color(0.4, 0.4, 0.45, 0.8), 3.0)
+		_map.draw_line(a, b, Color(0.55, 0.57, 0.6), w + 3.0)
+		_map.draw_line(a, b, Color(0.97, 0.97, 0.95), w)
 		a = to_map.call(Vector3(s, 0, -half))
 		b = to_map.call(Vector3(s, 0, half))
-		_map.draw_line(a, b, Color(0.4, 0.4, 0.45, 0.8), 3.0)
-	var inside := func(p: Vector2) -> Vector2:
-		return Vector2(clampf(p.x, 8, size_.x - 8), clampf(p.y, 8, size_.y - 8))
+		_map.draw_line(a, b, Color(0.55, 0.57, 0.6), w + 3.0)
+		_map.draw_line(a, b, Color(0.97, 0.97, 0.95), w)
+	for ad: Dictionary in game.city.addresses:
+		var centre: Vector2 = to_map.call((ad.door as Vector3) - (ad.face as Vector3) * 5.0)
+		if centre.x > 0 and centre.y > 0 and centre.x < size_.x and centre.y < size_.y:
+			_map.draw_rect(Rect2(centre - Vector2(5, 5), Vector2(10, 10)), Color(0.72, 0.66, 0.6))
+	var clamp_in := func(p: Vector2) -> Vector2:
+		return Vector2(clampf(p.x, 12, size_.x - 12), clampf(p.y, 12, size_.y - 12))
+	# the route to the chosen job
+	for job: Dictionary in game.biz.jobs:
+		if int(job.id) == game.waypoint:
+			var door: Vector3 = (game.city.addresses[int(job.address)] as Dictionary).door
+			_map.draw_line(size_ * 0.5, clamp_in.call(to_map.call(door)), Color(0.2, 0.55, 1.0, 0.9), 4.0, true)
 	for job: Dictionary in game.biz.jobs:
 		var door: Vector3 = (game.city.addresses[int(job.address)] as Dictionary).door
-		var p: Vector2 = inside.call(to_map.call(door))
+		var p: Vector2 = clamp_in.call(to_map.call(door))
 		var chosen := int(job.id) == game.waypoint
-		_map.draw_circle(p, 6.0 if chosen else 4.0, Color(1.0, 0.35, 0.3) if job.urgent else Color(1.0, 0.85, 0.2))
-		if chosen:
-			_map.draw_arc(p, 9.0, 0.0, TAU, 16, Color.WHITE, 2.0)
-	_map.draw_circle(inside.call(to_map.call(game.city.shop_door)), 4.0, Color(0.4, 0.8, 1.0))
-	_map.draw_circle(inside.call(to_map.call(game.city.depot_door)), 4.0, Color(0.5, 1.0, 0.5))
+		_map.draw_circle(p, 8.0 if chosen else 6.0, Color(1, 1, 1))
+		_map.draw_circle(p, 6.0 if chosen else 4.5, Color(0.95, 0.25, 0.2) if job.urgent else Color(1.0, 0.7, 0.1))
+	_map.draw_circle(clamp_in.call(to_map.call(game.city.shop_door)), 6.0, Color.WHITE)
+	_map.draw_circle(clamp_in.call(to_map.call(game.city.shop_door)), 4.5, Color(0.2, 0.6, 1.0))
+	_map.draw_circle(clamp_in.call(to_map.call(game.city.depot_door)), 6.0, Color.WHITE)
+	_map.draw_circle(clamp_in.call(to_map.call(game.city.depot_door)), 4.5, Color(0.25, 0.75, 0.35))
 	for id: int in game.avatars:
-		var a: Game.Avatar = game.avatars[id]
-		if a.room == 0 and a.seat < 0:
-			_map.draw_circle(inside.call(to_map.call(a.pos)), 4.0, Color.WHITE if id == game.me else Color(0.6, 0.8, 1.0))
-	var v: Vector2 = to_map.call(game.van.pos)
-	_map.draw_rect(Rect2(v - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.9, 0.9))
+		var av: Game.Avatar = game.avatars[id]
+		if av.room == 0 and av.seat < 0 and id != game.me:
+			_map.draw_circle(to_map.call(av.pos), 4.5, Color(0.3, 0.6, 1.0))
+	# you: a heading arrow
+	var yaw: float = game.van.yaw if driving else game.me_avatar().yaw
+	var fwd := Vector2(sin(yaw), cos(yaw))
+	var side := Vector2(fwd.y, -fwd.x)
+	var c0 := size_ * 0.5
+	_map.draw_colored_polygon(PackedVector2Array([c0 + fwd * 11.0, c0 - fwd * 7.0 + side * 7.0, c0 - fwd * 3.0, c0 - fwd * 7.0 - side * 7.0]), Color(0.1, 0.45, 1.0))
+	_map.draw_string(ThemeDB.fallback_font, Vector2(size_.x - 24, 22), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.2, 0.2, 0.25))

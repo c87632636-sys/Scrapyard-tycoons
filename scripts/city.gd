@@ -213,19 +213,26 @@ func _park(centre: Vector3, detail: Batch) -> void:
 
 
 func _tree(detail: Batch, p: Vector3, size: float) -> void:
-	var leaf := Color(0.22 + _rng.randf() * 0.1, 0.5 + _rng.randf() * 0.2, 0.25)
-	detail.prism(5, 0.18 * size, 0.14 * size, 1.2 * size, p + Vector3(0, 0.6 * size, 0), Color(0.4, 0.26, 0.15))
-	detail.prism(6, 1.1 * size, 0.0, 1.6 * size, p + Vector3(0, 1.8 * size, 0), leaf)
-	detail.prism(6, 0.8 * size, 0.0, 1.3 * size, p + Vector3(0, 2.7 * size, 0), leaf.lightened(0.1))
+	var leaf := Color(0.2 + _rng.randf() * 0.12, 0.42 + _rng.randf() * 0.14, 0.18)
+	detail.tex = "rough"
+	detail.prism(6, 0.2 * size, 0.13 * size, 2.6 * size, p + Vector3(0, 1.3 * size, 0), Color(0.45, 0.34, 0.25))
+	detail.tex = "grass"
+	for k in 4:
+		var o := Vector3(_rng.randf_range(-0.7, 0.7), _rng.randf_range(0.0, 1.2), _rng.randf_range(-0.7, 0.7)) * size
+		detail.ball(_rng.randf_range(1.0, 1.5) * size, p + Vector3(0, 3.4 * size, 0) + o, leaf.lightened(_rng.randf() * 0.15), Vector3(1, 0.85, 1))
+	detail.tex = ""
 
 
 # ------------------------------------------------------------------ the special blocks
 
 func _depot(centre: Vector3, walls: Batch, roofs: Batch, detail: Batch) -> void:
 	# a yard with a long garage on the north side; the van parks in front of it
+	walls.tex = "asphalt"
 	walls.box(Vector3(BLOCK - 6.0, 0.04, BLOCK - 6.0), centre + Vector3(0, 0.16, 0), Color(0.55, 0.55, 0.57))
+	walls.tex = "plaster"
 	var gz := centre.z - 18.0
 	walls.box(Vector3(34, 6.0, 14), Vector3(centre.x, 3.2, gz), Color(0.9, 0.9, 0.86))
+	walls.tex = ""
 	roofs.box(Vector3(35, 0.6, 15), Vector3(centre.x, 6.5, gz), Color(0.2, 0.35, 0.65))
 	for i in 3:
 		detail.box(Vector3(7.0, 4.6, 0.3), Vector3(centre.x - 10.0 + i * 10.0, 2.5, gz + 7.05), Color(0.25, 0.4, 0.75))
@@ -252,9 +259,12 @@ func _depot(centre: Vector3, walls: Batch, roofs: Batch, detail: Batch) -> void:
 
 
 func _hardware(centre: Vector3, walls: Batch, roofs: Batch, detail: Batch) -> void:
+	walls.tex = "asphalt"
 	walls.box(Vector3(BLOCK - 6.0, 0.04, BLOCK - 6.0), centre + Vector3(0, 0.16, 0), Color(0.62, 0.62, 0.6))
+	walls.tex = "plaster"
 	var shop_z := centre.z - 10.0
 	walls.box(Vector3(36, 7.0, 18), Vector3(centre.x, 3.7, shop_z), Color(0.9, 0.55, 0.15))
+	walls.tex = ""
 	roofs.box(Vector3(37, 0.6, 19), Vector3(centre.x, 7.4, shop_z), Color(0.3, 0.3, 0.33))
 	detail.box(Vector3(30, 0.3, 3), Vector3(centre.x, 4.0, shop_z + 10.4), Color(0.2, 0.2, 0.25))
 	detail.box(Vector3(6, 4.0, 0.3), Vector3(centre.x, 2.1, shop_z + 9.1), Color(0.4, 0.75, 0.95))
@@ -273,14 +283,9 @@ func _hardware(centre: Vector3, walls: Batch, roofs: Batch, detail: Batch) -> vo
 func _scenery(detail: Batch) -> void:
 	# hills and trees beyond the town
 	var edge := extent()
-	for i in 46:
-		var a := TAU * i / 46.0
-		var dist := edge + 70.0 + _rng.randf() * 70.0
-		var size := _rng.randf_range(40.0, 90.0)
-		detail.prism(5, size, 0.0, size * 0.8, Vector3(cos(a) * dist, size * 0.4, sin(a) * dist), Color(0.38 + _rng.randf() * 0.1, 0.55, 0.38), _rng.randf() * TAU)
-	for i in 80:
+	for i in 420:
 		var a := _rng.randf() * TAU
-		var dist := edge + _rng.randf_range(2.0, 55.0)
+		var dist := edge + _rng.randf_range(6.0, 150.0)
 		_tree(detail, Vector3(cos(a) * dist, 0, sin(a) * dist), _rng.randf_range(1.2, 2.2))
 
 
