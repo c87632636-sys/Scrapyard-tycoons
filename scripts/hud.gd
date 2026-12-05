@@ -1,210 +1,266 @@
 class_name Hud
 extends CanvasLayer
-## What is written over the game: money, the calendar, news, the aim, health and the map.
+## Everything drawn over the world: money, reputation, clock, the phone's job list, a minimap, prompts, toasts,
+## the receipt after a job and the summary at the end of a day.
 
-var wasteland: Node           # set when there is a map, an aim and enemies to draw
-var overlay: Control
+signal continue_pressed
 
+var game: Game
 var _money: Label
+var _stars: Label
 var _clock: Label
-var _goal: Label
-var _news: VBoxContainer
-var _prompt: HBoxContainer
-var _prompt_shown := ""
-var _bars: VBoxContainer
-var _health: ProgressBar
-var _health_name: Label
-var _cargo: ProgressBar
-var _cargo_name: Label
-var _banner: Label
-var _sub: Label
-var _banner_left := 0.0
-var _hurt: ColorRect
+var _jobs: VBoxContainer
+var _prompt: Label
+var _toasts: VBoxContainer
 var _speed: Label
+var _map: Control
+var _popup: PanelContainer
+var _popup_body: VBoxContainer
+var _help: Label
+var _shown_money := 0.0
+var _jobs_key := ""
 
 
-func _ready() -> void:
+func setup(g: Game) -> void:
+	game = g
+	layer = 3
 	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	_hurt = ColorRect.new()
-	_hurt.color = Color(0.8, 0.05, 0.0, 0.0)
-	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_hurt)
-	_hurt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	overlay = Control.new()
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(overlay)
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.draw.connect(_draw_overlay)
-
-	var left := VBoxContainer.new()
-	left.position = Vector2(24, 16)
-	left.add_theme_constant_override("separation", 2)
-	root.add_child(left)
-	_money = _left(Ui.label("", 30, Color(1.0, 0.8, 0.42), Ui.heading()))
-	left.add_child(_money)
-	_goal = _left(Ui.label("", 17, Color(0.95, 0.93, 0.88)))
-	_goal.custom_minimum_size.x = 430
-	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left.add_child(_goal)
-
-	_clock = Ui.label("", 24, Color.WHITE, Ui.heading())
-	root.add_child(_clock)
-	_span(_clock, 0.0, 16.0, 34.0)
-	_news = VBoxContainer.new()
-	_news.add_theme_constant_override("separation", 4)
-	root.add_child(_news)
-	_span(_news, 0.0, 58.0, 120.0)
-
-	_banner = Ui.label("", 62, Color.WHITE, Ui.heading())
-	root.add_child(_banner)
-	_span(_banner, 0.3, 0.0, 80.0)
-	_sub = Ui.label("", 22, Color(0.95, 0.9, 0.82))
-	root.add_child(_sub)
-	_span(_sub, 0.3, 88.0, 30.0)
-
-	_prompt = HBoxContainer.new()
-	_prompt.alignment = BoxContainer.ALIGNMENT_CENTER
-	_prompt.add_theme_constant_override("separation", 28)
-	root.add_child(_prompt)
-	_span(_prompt, 0.9, 0.0, 32.0)
-
-	_bars = VBoxContainer.new()
-	_bars.add_theme_constant_override("separation", 3)
-	root.add_child(_bars)
-	_bars.anchor_top = 1.0
-	_bars.anchor_bottom = 1.0
-	_bars.offset_left = 24
-	_bars.offset_right = 344
-	_bars.offset_top = -118
-	_health_name = _left(Ui.label("", 16, Color.WHITE, Ui.body(700)))
-	_bars.add_child(_health_name)
-	_health = _bar(Color(0.36, 0.78, 0.3))
-	_bars.add_child(_health)
-	_cargo_name = _left(Ui.label("", 16, Color.WHITE, Ui.body(700)))
-	_bars.add_child(_cargo_name)
-	_cargo = _bar(Color(0.93, 0.66, 0.14))
-	_bars.add_child(_cargo)
-	_bars.visible = false
-
-	_speed = Ui.label("", 44, Color.WHITE, Ui.heading())
-	_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	root.add_child(_speed)
-	_speed.anchor_left = 0.6
-	_speed.anchor_right = 1.0
-	_speed.anchor_top = 1.0
-	_speed.anchor_bottom = 1.0
-	_speed.offset_right = -30
-	_speed.offset_top = -84
-
-
-static func _left(label: Label) -> Label:
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	return label
-
-
-static func _span(node: Control, from_top: float, offset: float, height: float) -> void:
-	node.anchor_left = 0.0
-	node.anchor_right = 1.0
-	node.anchor_top = from_top
-	node.anchor_bottom = from_top
-	node.offset_top = offset
-	node.offset_bottom = offset + height
+	# top left: the numbers
+	var top := VBoxContainer.new()
+	top.position = Vector2(24, 18)
+	root.add_child(top)
+	_money = Ui.label("$0", 44, Color(0.55, 1.0, 0.6), Ui.heading())
+	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	top.add_child(_money)
+	_stars = Ui.label("", 22, Color(1.0, 0.85, 0.3))
+	_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	top.add_child(_stars)
+	_clock = Ui.label("", 20)
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	top.add_child(_clock)
+	# right: the phone
+	var phone := PanelContainer.new()
+	phone.add_theme_stylebox_override("panel", Ui.box(Color(0.05, 0.06, 0.08, 0.78), Color(0.7, 0.7, 0.75, 0.6), 2))
+	phone.anchor_left = 1.0
+	phone.anchor_right = 1.0
+	phone.offset_left = -360
+	phone.offset_right = -18
+	phone.offset_top = 18
+	root.add_child(phone)
+	var phone_box := VBoxContainer.new()
+	phone.add_child(phone_box)
+	phone_box.add_child(Ui.label("JOBS", 18, Color(0.9, 0.9, 0.95), Ui.heading()))
+	_jobs = VBoxContainer.new()
+	phone_box.add_child(_jobs)
+	# minimap bottom left
+	_map = Control.new()
+	_map.custom_minimum_size = Vector2(190, 190)
+	_map.clip_contents = true
+	_map.anchor_top = 1.0
+	_map.anchor_bottom = 1.0
+	_map.offset_left = 20
+	_map.offset_top = -210
+	_map.offset_right = 210
+	_map.offset_bottom = -20
+	_map.draw.connect(_draw_map)
+	root.add_child(_map)
+	# bottom centre: the prompt and speed
+	var bottom := VBoxContainer.new()
+	bottom.anchor_left = 0.5
+	bottom.anchor_right = 0.5
+	bottom.anchor_top = 1.0
+	bottom.anchor_bottom = 1.0
+	bottom.offset_left = -300
+	bottom.offset_right = 300
+	bottom.offset_top = -130
+	bottom.offset_bottom = -20
+	bottom.alignment = BoxContainer.ALIGNMENT_END
+	root.add_child(bottom)
+	_speed = Ui.label("", 26, Color(1, 1, 1), Ui.heading())
+	bottom.add_child(_speed)
+	_prompt = Ui.label("", 24, Color(1, 1, 1), Ui.body(700))
+	bottom.add_child(_prompt)
+	_help = Ui.label("WASD move   SHIFT run   E use   H horn   TAB pick a job   ESC menu", 14, Color(0.7, 0.7, 0.72))
+	bottom.add_child(_help)
+	# toasts
+	_toasts = VBoxContainer.new()
+	_toasts.anchor_left = 0.5
+	_toasts.anchor_right = 0.5
+	_toasts.offset_left = -300
+	_toasts.offset_right = 300
+	_toasts.offset_top = 70
+	root.add_child(_toasts)
+	# the pop-up card
+	_popup = PanelContainer.new()
+	_popup.add_theme_stylebox_override("panel", Ui.box(Color(0.04, 0.05, 0.07, 0.92), Color(0.9, 0.9, 0.95, 0.8), 2))
+	_popup.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_popup.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_popup.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_popup.custom_minimum_size = Vector2(460, 0)
+	_popup.visible = false
+	_popup_body = VBoxContainer.new()
+	_popup.add_child(_popup_body)
+	root.add_child(_popup)
+	game.toast.connect(show_toast)
+	game.receipt.connect(_show_receipt)
+	game.day_ended.connect(_show_day)
 
 
-static func _bar(colour: Color) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(320, 14)
-	var back := Ui.box(Color(0.04, 0.04, 0.045, 0.75), Color(0.8, 0.8, 0.8, 0.5), 1)
-	back.set_content_margin_all(0)
-	var fill := Ui.box(colour, colour, 0)
-	fill.set_content_margin_all(0)
-	bar.add_theme_stylebox_override("background", back)
-	bar.add_theme_stylebox_override("fill", fill)
-	return bar
+func show_toast(text: String, colour: Color) -> void:
+	var line := Ui.label(text, 22, colour, Ui.body(700))
+	_toasts.add_child(line)
+	get_tree().create_timer(4.0).timeout.connect(func() -> void:
+		if is_instance_valid(line):
+			line.queue_free())
+	while _toasts.get_child_count() > 4:
+		_toasts.get_child(0).queue_free()
+		_toasts.remove_child(_toasts.get_child(0))
 
 
-func status(career: Career) -> void:
-	_money.text = "SCRAP %d      PARTS %d" % [career.scrap, career.parts]
-	_clock.text = "WEEK %d   DAY %d      %s" % [career.week() + 1, career.day_of_week(), career.train_text()]
-	_clock.add_theme_color_override("font_color", Color(1.0, 0.55, 0.3) if career.train_time >= 0.0 else Color.WHITE)
-	_goal.text = "GOAL:  " + career.objective()
-
-
-## A line of news that fades away by itself.
-func tell(words: String) -> void:
-	if _news == null:
-		return
-	if _news.get_child_count() >= 4:
-		var oldest := _news.get_child(0)
-		_news.remove_child(oldest)
-		oldest.queue_free()
-	var line := Ui.label(words, 20, Color.WHITE, Ui.body(700))
-	line.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	line.add_theme_constant_override("outline_size", 6)
-	_news.add_child(line)
-	var fade := line.create_tween()
-	fade.tween_interval(4.5)
-	fade.tween_property(line, "modulate:a", 0.0, 1.0)
-	fade.tween_callback(line.queue_free)
-
-
-## The words of the news now on screen.
-func news() -> Array:
-	return _news.get_children().map(func(n: Label) -> String: return n.text)
-
-
-func banner(words: String, under := "", seconds := 3.0) -> void:
-	_banner.text = words
-	_sub.text = under
-	_banner_left = seconds
-
-
-## Pairs of [key, meaning] shown at the bottom.
-func prompts(list: Array) -> void:
-	var shown := str(list)
-	if shown == _prompt_shown:
-		return
-	_prompt_shown = shown
-	for child in _prompt.get_children():
-		_prompt.remove_child(child)
+func _open_popup(title: String, rows: Array, tail: String) -> void:
+	for child in _popup_body.get_children():
 		child.queue_free()
-	for row: Array in list:
-		_prompt.add_child(Ui.key_hint(row[0], row[1]))
+	_popup_body.add_child(Ui.label(title, 34, Color.WHITE, Ui.heading()))
+	for row: Array in rows:
+		var line := HBoxContainer.new()
+		var left := Ui.label(str(row[0]), 20)
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		left.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var right := Ui.label(str(row[1]), 20, row[2] if row.size() > 2 else Color.WHITE, Ui.body(700))
+		right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(left)
+		line.add_child(right)
+		_popup_body.add_child(line)
+	var button := Ui.button(tail, Vector2(300, 50))
+	button.pressed.connect(_close_popup)
+	_popup_body.add_child(button)
+	_popup.visible = true
+	game.input_locked = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Ui.focus_later(button)
 
 
-func bars(name_: String, hp: float, most: float, carried: int, room: int) -> void:
-	_bars.visible = true
-	_health_name.text = "%s   %d / %d" % [name_, ceili(maxf(hp, 0.0)), roundi(most)]
-	_health.max_value = most
-	_health.value = hp
-	_cargo_name.text = "CARGO   %d / %d" % [carried, room]
-	_cargo.max_value = room
-	_cargo.value = carried
+func _close_popup() -> void:
+	_popup.visible = false
+	game.input_locked = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	continue_pressed.emit()
 
 
-func speed(mph: int) -> void:
-	_speed.text = "%d MPH" % mph if mph >= 0 else ""
+func _show_receipt(d: Dictionary) -> void:
+	var green := Color(0.55, 1.0, 0.6)
+	_open_popup("JOB DONE", [
+		[str(d.get("customer", "")) + "  -  " + str(d.get("address", "")), ""],
+		["Work", "$%d" % int(d.get("base", 0))],
+		["Quality", "x%.2f" % float(d.get("quality", 1.0))],
+		["Speed", "x%.2f" % float(d.get("speed", 1.0))],
+		["Water damage", "x%.2f" % float(d.get("damage", 1.0))],
+		["Urgent bonus", "x%.2f" % float(d.get("urgent", 1.0))],
+		["PAID", "$%d" % int(d.get("total", 0)), green],
+		["Reputation", "+%.1f" % float(d.get("rep", 0.0)), Color(1.0, 0.85, 0.3)],
+	], "CONTINUE")
 
 
-func hurt(strength: float) -> void:
-	_hurt.color.a = minf(_hurt.color.a + strength, 0.32)
+func _show_day(d: Dictionary) -> void:
+	_open_popup("DAY %d OVER" % int(d.get("day", 1)), [
+		["Jobs done so far", str(d.get("done", 0))],
+		["Total earned", "$%d" % int(d.get("earned", 0))],
+		["In the bank", "$%d" % int(d.get("money", 0)), Color(0.55, 1.0, 0.6)],
+		["Reputation", "%.0f / 100" % float(d.get("rep", 0.0)), Color(1.0, 0.85, 0.3)],
+		["Tip", "Visit the hardware store for better tools and vans"],
+	], "NEXT DAY")
 
 
-func _process(delta: float) -> void:
-	_hurt.color.a = move_toward(_hurt.color.a, 0.0, delta * 0.6)
-	_banner_left = maxf(_banner_left - delta, 0.0)
-	_banner.visible = _banner_left > 0.0
-	_sub.visible = _banner.visible
-	if wasteland:
-		overlay.queue_redraw()
+func _process(_delta: float) -> void:
+	if game == null or game.avatars.is_empty():
+		return
+	var biz := game.biz
+	_shown_money = lerpf(_shown_money, float(biz.money), 0.15)
+	_money.text = "$%d" % int(round(_shown_money))
+	var full := int(floor(biz.stars()))
+	_stars.text = "★".repeat(full) + "☆".repeat(5 - full) + "   LEVEL %d" % (biz.level() + 1)
+	_clock.text = "DAY %d   %s" % [biz.day, biz.clock_text()]
+	var p := game.prompt()
+	_prompt.text = "" if p.is_empty() else "[E]  " + str(p.text)
+	_prompt.modulate = Color.WHITE if p.is_empty() or p.enabled else Color(0.6, 0.6, 0.6)
+	_speed.text = "%d km/h" % int(absf(float(game.van.speed)) * 3.6) if int(game.van.driver) == game.me else ""
+	var key := "%d|%d" % [biz.jobs.size(), game.waypoint]
+	for job: Dictionary in biz.jobs:
+		key += "|%d%d%s" % [job.id, (job.faults as Array).filter(func(f: Dictionary) -> bool: return f.state != "fixed").size(), "u" if job.urgent else ""]
+	if key != _jobs_key:
+		_jobs_key = key
+		_rebuild_jobs()
+	_map.queue_redraw()
 
 
-func _draw_overlay() -> void:
-	if wasteland:
-		wasteland.draw_overlay(overlay)
+func _rebuild_jobs() -> void:
+	for child in _jobs.get_children():
+		child.queue_free()
+	var index := 1
+	for job: Dictionary in game.biz.jobs:
+		var addr: Dictionary = game.city.addresses[int(job.address)]
+		var mark := "> " if int(job.id) == game.waypoint else "   "
+		var text := "%s%s - %s%s" % [mark, game.biz.customer_name(job), addr.name, "  !" if job.urgent else ""]
+		var row := Ui.label(text, 16, Color(1.0, 0.6, 0.5) if job.urgent else Color(0.9, 0.9, 0.9))
+		row.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_jobs.add_child(row)
+		var pay := Ui.label("      %d fault%s   about $%d" % [(job.faults as Array).size(), "" if (job.faults as Array).size() == 1 else "s", int(game.biz.quote(job).total)], 13, Color(0.6, 0.65, 0.7))
+		pay.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_jobs.add_child(pay)
+		index += 1
+	if game.biz.jobs.is_empty():
+		_jobs.add_child(Ui.label("No calls yet...", 16))
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB and not game.input_locked:
+		var ids: Array = game.biz.jobs.map(func(j: Dictionary) -> int: return int(j.id))
+		if ids.is_empty():
+			game.waypoint = 0
+		else:
+			var at := ids.find(game.waypoint)
+			game.waypoint = int(ids[(at + 1) % ids.size()]) if at >= 0 or game.waypoint == 0 else int(ids[0])
+		get_viewport().set_input_as_handled()
+
+
+func _draw_map() -> void:
+	var size_: Vector2 = _map.size
+	_map.draw_rect(Rect2(Vector2.ZERO, size_), Color(0.05, 0.07, 0.08, 0.7))
+	_map.draw_rect(Rect2(Vector2.ZERO, size_), Color(0.8, 0.8, 0.85, 0.6), false, 2.0)
+	var me_pos := game.me_avatar().pos if game.avatars.has(game.me) else Vector3.ZERO
+	if game.me_avatar().room != 0:
+		return
+	var focus := Vector2(game.van.pos.x, game.van.pos.z) if game.me_avatar().seat >= 0 else Vector2(me_pos.x, me_pos.z)
+	var scale_ := 0.9
+	var to_map := func(p: Vector3) -> Vector2:
+		return size_ * 0.5 + (Vector2(p.x, p.z) - focus) * scale_
+	var half := City.extent()
+	# the street grid
+	for k in range(-City.HALF - 1, City.HALF + 1):
+		var s := City.street_at(k)
+		var a: Vector2 = to_map.call(Vector3(-half, 0, s))
+		var b: Vector2 = to_map.call(Vector3(half, 0, s))
+		_map.draw_line(a, b, Color(0.4, 0.4, 0.45, 0.8), 3.0)
+		a = to_map.call(Vector3(s, 0, -half))
+		b = to_map.call(Vector3(s, 0, half))
+		_map.draw_line(a, b, Color(0.4, 0.4, 0.45, 0.8), 3.0)
+	var inside := func(p: Vector2) -> Vector2:
+		return Vector2(clampf(p.x, 8, size_.x - 8), clampf(p.y, 8, size_.y - 8))
+	for job: Dictionary in game.biz.jobs:
+		var door: Vector3 = (game.city.addresses[int(job.address)] as Dictionary).door
+		var p: Vector2 = inside.call(to_map.call(door))
+		var chosen := int(job.id) == game.waypoint
+		_map.draw_circle(p, 6.0 if chosen else 4.0, Color(1.0, 0.35, 0.3) if job.urgent else Color(1.0, 0.85, 0.2))
+		if chosen:
+			_map.draw_arc(p, 9.0, 0.0, TAU, 16, Color.WHITE, 2.0)
+	_map.draw_circle(inside.call(to_map.call(game.city.shop_door)), 4.0, Color(0.4, 0.8, 1.0))
+	_map.draw_circle(inside.call(to_map.call(game.city.depot_door)), 4.0, Color(0.5, 1.0, 0.5))
+	for id: int in game.avatars:
+		var a: Game.Avatar = game.avatars[id]
+		if a.room == 0 and a.seat < 0:
+			_map.draw_circle(inside.call(to_map.call(a.pos)), 4.0, Color.WHITE if id == game.me else Color(0.6, 0.8, 1.0))
+	var v: Vector2 = to_map.call(game.van.pos)
+	_map.draw_rect(Rect2(v - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.9, 0.9))

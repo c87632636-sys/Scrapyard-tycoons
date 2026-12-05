@@ -32,13 +32,14 @@ const CHOICES := {
 	"hat": ["none", "cap", "beanie"],
 	"eyewear": ["none", "shades", "goggles"],
 	"bag": ["strap bag", "none"],
+	"overalls": ["none", "bib"],
 }
 
 const NAMES := {
 	"sex": "Body", "face": "Face", "height": "Height", "build": "Build", "outfit": "Outfit",
 	"top_colour": "Top colour", "legs_colour": "Trouser colour", "shoes_colour": "Footwear colour",
 	"mask": "Face mask", "mask_colour": "Mask colour", "hat": "Headwear", "hat_colour": "Headwear colour",
-	"eyewear": "Eyewear", "bag": "Bag",
+	"eyewear": "Eyewear", "bag": "Bag", "overalls": "Overalls",
 }
 
 ## [page title, option keys, camera shot]
@@ -46,7 +47,7 @@ const PAGES := [
 	["BODY", ["sex", "height", "build"], "full"],
 	["FACE", ["face"], "face"],
 	["OUTFIT", ["outfit", "top_colour", "legs_colour", "shoes_colour"], "full"],
-	["GEAR", ["mask", "mask_colour", "hat", "hat_colour", "eyewear", "bag"], "bust"],
+	["GEAR", ["mask", "mask_colour", "hat", "hat_colour", "eyewear", "bag", "overalls"], "bust"],
 ]
 
 const SLIDERS := {"height": [0.93, 1.07], "build": [0.92, 1.12]}
@@ -77,7 +78,7 @@ static func standard() -> Dictionary:
 		"sex": "male", "face": "Male_Adult_11", "outfit": "Male_Adult_17b", "height": 1.0, "build": 1.0,
 		"top_colour": "", "legs_colour": "#3a3d42", "shoes_colour": "", "mask": "none",
 		"mask_colour": "#17181b", "hat": "none", "hat_colour": "#17181b", "eyewear": "none",
-		"bag": "strap bag",
+		"bag": "strap bag", "overalls": "none",
 	}
 
 

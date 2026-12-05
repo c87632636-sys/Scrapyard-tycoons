@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Scrapyard Tycoons"
+config/name="Plunge Bros"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7")
 

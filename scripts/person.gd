@@ -105,6 +105,8 @@ func build(new_look: Dictionary) -> void:
 		top_y = maxf(top_y, v.y)
 	if look.bag != "none":
 		_add_bag()
+	if look.overalls == "bib":
+		_add_overalls()
 	if look.mask == "bandana":
 		_add_bandana()
 	if hatted:
@@ -464,6 +466,60 @@ func _flat(colour: Color, roughness := 0.8, metal := 0.0) -> StandardMaterial3D:
 	material.metallic = metal
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return material
+
+
+## Bib-and-brace overalls: a panel over the chest and two straps over the shoulders, in the trouser colour.
+func _add_overalls() -> void:
+	var shoulder: Vector2 = _landmarks.shoulder
+	var neck: float = _landmarks.neck_y
+	var waist: float = _landmarks.waist_y
+	var bib_top := waist + (neck - waist) * 0.58
+	var base := Color.html(look.legs_colour if look.legs_colour != "" else "#1c4f8c")
+	var colour := Vector3(base.r, base.g, base.b)
+	var denim := _flat(base, 0.9)
+	for column in 5:
+		var x := (column - 2) * 0.072
+		var hits: Array = []
+		for i in 9:
+			var y := lerpf(waist + 0.01, bib_top, i / 8.0)
+			var hit := _probe(Vector3(x, y, 1.0), Vector3(0, 0, -1), _surfaces)
+			if not hit.is_empty():
+				hits.append(hit)
+		_ribbon(hits, 0.078, 0.006, denim, "Bib")
+	for side: float in [-1.0, 1.0]:
+		var top_x := side * 0.1
+		var hits: Array = []
+		for i in 6:
+			var y := lerpf(bib_top, shoulder.y + 0.015, i / 5.0)
+			var x := lerpf(top_x, side * shoulder.x * 0.72, i / 5.0)
+			var hit := _probe(Vector3(x, y, 1.0), Vector3(0, 0, -1), _surfaces)
+			if not hit.is_empty():
+				hits.append(hit)
+		if hits.is_empty():
+			continue
+		var front_z: float = hits[-1].point.z
+		var sx := side * shoulder.x * 0.72
+		for i in range(1, 6):
+			var z := lerpf(front_z, -0.045, i / 5.0)
+			var hit := _probe(Vector3(sx, neck + 0.2, z), Vector3(0, -1, 0), _surfaces)
+			if not hit.is_empty() and hit.point.y > shoulder.y - 0.08:
+				hits.append(hit)
+		for i in 10:
+			var y := lerpf(shoulder.y, waist + 0.04, i / 9.0)
+			var hit := _probe(Vector3(lerpf(sx, side * 0.07, i / 9.0), y - 0.01, -1.0), Vector3(0, 0, 1), _surfaces)
+			if not hit.is_empty():
+				hits.append(hit)
+		_ribbon(hits, 0.055, 0.008, denim, "Strap")
+	# a pocket on the bib and a brass button at each strap
+	var pocket := _probe(Vector3(0.0, lerpf(waist, bib_top, 0.35), 1.0), Vector3(0, 0, -1), _surfaces)
+	if not pocket.is_empty():
+		var holder := _attach("Bip01 Spine1", pocket.point + pocket.normal * 0.004, Basis())
+		_rounded(holder, Vector3(0.12, 0.085, 0.006), Vector3.ZERO, _flat(base.darkened(0.25), 0.9))
+	for side: float in [-1.0, 1.0]:
+		var button := _probe(Vector3(side * 0.095, bib_top - 0.005, 1.0), Vector3(0, 0, -1), _surfaces)
+		if not button.is_empty():
+			var holder := _attach("Bip01 Spine2", button.point + button.normal * 0.008, Basis())
+			_rounded(holder, Vector3(0.016, 0.016, 0.008), Vector3.ZERO, _flat(Color(0.8, 0.62, 0.2), 0.35, 0.9))
 
 
 func _add_bag() -> void:

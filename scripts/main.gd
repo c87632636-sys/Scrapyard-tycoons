@@ -1,371 +1,389 @@
 extends Node
-## Ties the screens together: menu -> character creator -> junkyard, with saves and settings.
+## The front door: menu, save slots, hosting and joining, pausing. The world itself is Game.
 
-const AUTOSAVE_SECONDS := 20.0
+const PORT := 24680
+const MAX_FRIENDS := 3
 
-var menu: MainMenu
-var creator: Customiser
-var studio: Stage
-var yard: Yard
-var wasteland: Wasteland
-var workshop: Workshop
-var career: Career
-var sfx: Sfx
-var home: Dictionary = {}   # the yard's save while you are out in the wasteland
+var game: Game
+var hud: Hud
+var look := Plumber.crew(0)
 var slot := -1
-
-var _layer: CanvasLayer
-var _pause: Control
-var _since_save := 0.0
-var _busy := false
+var seed_ := 0
+var _menu: CanvasLayer
+var _stage: Node3D
+var _stage_cam: Camera3D
+var _pause: CanvasLayer
+var _note: Label
+var _address := "127.0.0.1"
+var _t := 0.0
 
 
 func _ready() -> void:
-	setup_input()
-	get_tree().auto_accept_quit = false
 	Profile.load_settings()
-	_layer = CanvasLayer.new()
-	_layer.layer = 2
-	add_child(_layer)
-	sfx = Sfx.new()
-	add_child(sfx)
-	apply_settings()
-	show_menu()
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Profile.settings.get("fullscreen", true) else DisplayServer.WINDOW_MODE_WINDOWED)
+	var saved := Profile.latest()
+	if saved >= 0:
+		look = Plumber.clean(Profile.read(saved).get("look"))
+	multiplayer.connected_to_server.connect(func() -> void: _say("Connected, waiting for the host..."))
+	multiplayer.connection_failed.connect(func() -> void:
+		_say("Could not connect")
+		multiplayer.multiplayer_peer = null)
+	multiplayer.server_disconnected.connect(func() -> void:
+		_to_menu()
+		_say("The host left the game"))
+	multiplayer.peer_connected.connect(_peer_joined)
+	multiplayer.peer_disconnected.connect(func(id: int) -> void:
+		if game:
+			game.peer_left(id)
+			if hud:
+				hud.show_toast("A plumber left", Color(1, 0.8, 0.6)))
+	_build_stage()
+	_show_menu()
 
 
-## Keyboard and controller bindings used by the junkyard and the menus.
-static func setup_input() -> void:
-	var keys := {
-		"move_forward": [[KEY_W, KEY_UP], [], [JOY_AXIS_LEFT_Y, -1.0]],
-		"move_back": [[KEY_S, KEY_DOWN], [], [JOY_AXIS_LEFT_Y, 1.0]],
-		"move_left": [[KEY_A, KEY_LEFT], [], [JOY_AXIS_LEFT_X, -1.0]],
-		"move_right": [[KEY_D, KEY_RIGHT], [], [JOY_AXIS_LEFT_X, 1.0]],
-		"look_left": [[], [], [JOY_AXIS_RIGHT_X, -1.0]],
-		"look_right": [[], [], [JOY_AXIS_RIGHT_X, 1.0]],
-		"look_up": [[], [], [JOY_AXIS_RIGHT_Y, -1.0]],
-		"look_down": [[], [], [JOY_AXIS_RIGHT_Y, 1.0]],
-		"run": [[KEY_SHIFT], [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_B], []],
-		"interact": [[KEY_E], [JOY_BUTTON_X], []],
-		"vehicle": [[KEY_F], [JOY_BUTTON_Y], []],
-		"brake": [[KEY_SPACE], [JOY_BUTTON_A], []],
-		"fire": [[KEY_CTRL], [JOY_BUTTON_RIGHT_SHOULDER], [JOY_AXIS_TRIGGER_RIGHT, 1.0]],
-		"pause": [[KEY_ESCAPE], [JOY_BUTTON_START], []],
-		"ui_up": [[KEY_W], [], []],
-		"ui_down": [[KEY_S], [], []],
-		"ui_accept": [[], [JOY_BUTTON_A], []],
-		"ui_cancel": [[], [JOY_BUTTON_B], []],
-	}
-	for action: String in keys:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action, 0.2)
-		var events: Array[InputEvent] = []
-		for code: Key in keys[action][0]:
-			var key := InputEventKey.new()
-			key.physical_keycode = code
-			events.append(key)
-		for index: JoyButton in keys[action][1]:
-			var button := InputEventJoypadButton.new()
-			button.button_index = index
-			events.append(button)
-		if not keys[action][2].is_empty():
-			var stick := InputEventJoypadMotion.new()
-			stick.axis = keys[action][2][0]
-			stick.axis_value = keys[action][2][1]
-			events.append(stick)
-		if action == "fire":
-			var click := InputEventMouseButton.new()
-			click.button_index = MOUSE_BUTTON_LEFT
-			events.append(click)
-		for event in events:
-			if not InputMap.action_has_event(action, event):
-				InputMap.action_add_event(action, event)
+# ------------------------------------------------------------------ the backdrop
 
-
-func apply_settings() -> void:
-	if DisplayServer.get_name() != "headless":
-		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if Profile.settings.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED
-		DisplayServer.window_set_mode(mode)
-	var samples: int = Profile.settings.smoothing
-	get_viewport().msaa_3d = {4: Viewport.MSAA_4X, 2: Viewport.MSAA_2X, 0: Viewport.MSAA_DISABLED}[samples]
-	for world: Variant in [yard, wasteland]:
-		if is_instance_valid(world):
-			world.set_shadows(Profile.settings.shadows)
-			world.sensitivity = Profile.settings.sensitivity
-
-
-# ------------------------------------------------------------------ screens
-
-func _clear() -> void:
-	for node: Node in [menu, creator, _pause, studio, yard, wasteland, workshop]:
-		if is_instance_valid(node):
-			if node.get_parent():
-				node.get_parent().remove_child(node)
-			node.queue_free()
-	menu = null
-	creator = null
-	_pause = null
-	studio = null
-	yard = null
-	wasteland = null
-	workshop = null
-
-
-func show_menu() -> void:
-	_clear()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	menu = MainMenu.new()
-	_layer.add_child(menu)
-	menu.new_game.connect(create_character)
-	menu.continue_game.connect(func() -> void: start(Profile.latest()))
-	menu.load_game.connect(start)
-	menu.quit_game.connect(func() -> void: get_tree().quit())
-	menu.settings_changed.connect(apply_settings)
-
-
-## The first thing a new game does: make your character.
-func create_character(into: int) -> void:
-	_clear()
-	studio = Stage.new()
-	add_child(studio)
-	creator = Customiser.new()
-	creator.setup(studio, Looks.standard())
-	_layer.add_child(creator)
-	creator.cancelled.connect(show_menu)
-	creator.done.connect(func(look: Dictionary) -> void:
-		slot = into
-		Profile.write(slot, {"look": look, "played": 0.0, "career": Career.new().to_dict()})
-		start(slot))
-
-
-func _curtain(words: String) -> ColorRect:
-	var curtain := ColorRect.new()
-	curtain.color = Color(0.03, 0.025, 0.025)
-	_layer.add_child(curtain)
-	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var text := Ui.label(words, 40, Color.WHITE, Ui.heading())
-	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	curtain.add_child(text)
-	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	return curtain
-
-
-func start(from: int) -> void:
-	var data := Profile.read(from)
-	if data.is_empty() or _busy:
-		return
-	_busy = true
-	_clear()
-	slot = from
-	career = Career.from_dict(data.get("career"))
-	home = data["home"] if data.get("home") is Dictionary else {}
-	home["look"] = data["look"]
-	home["played"] = float(data.get("played", 0.0)) if data.get("played") is float else 0.0
-	var run: Variant = data.get("out")
-	var curtain := _curtain("OPENING THE YARD...")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if run is Dictionary and run.get("kind") in Career.KINDS and career.owned[run.kind]:
-		if run.get("lost") == true:
-			career.bank(int(run.get("scrap", 0)), int(run.get("parts", 0)))
-			await _open_yard(home, "YOU LIMPED HOME", "Half of what you were carrying was lost")
-		else:
-			_open_wasteland(run.kind, run)
-	else:
-		await _open_yard(home)
-	curtain.queue_free()
-	_since_save = 0.0
-	_busy = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-
-func _open_yard(data: Dictionary, banner := "", under := "") -> void:
-	yard = Yard.new()
-	add_child(yard)
-	await yard.build(data, career)
-	apply_settings()
-	yard.pause_requested.connect(pause)
-	yard.drive_out.connect(_drive_out)
-	yard.workshop_requested.connect(open_workshop)
-	if banner != "":
-		yard.hud.banner(banner, under, 4.0)
-
-
-func _open_wasteland(kind: String, run: Dictionary) -> void:
-	wasteland = Wasteland.new()
-	add_child(wasteland)
-	wasteland.played = float(home.get("played", 0.0))
-	wasteland.setup(career, home["look"], kind, run)
-	apply_settings()
-	wasteland.pause_requested.connect(pause)
-	wasteland.went_home.connect(func(report: Dictionary) -> void: _came_home.call_deferred(report))
-
-
-## Through the south gate with the vehicle at `index`.
-func _drive_out(index: int) -> void:
-	if _busy or yard == null:
-		return
-	_busy = true
-	var kind: String = yard.rides[index].kind
-	home = yard.save_data()
-	home["driving"] = -1
-	home["out_index"] = index
-	var curtain := _curtain("INTO THE WASTELAND...")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_clear()
-	_open_wasteland(kind, {})
-	await get_tree().process_frame
-	save()
-	curtain.queue_free()
-	_busy = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-
-## Back through the gate: bank the load and open the yard with the vehicle parked inside.
-func _came_home(report: Dictionary) -> void:
-	if _busy or wasteland == null:
-		return
-	_busy = true
-	var kind: String = wasteland.car.kind
-	career.bank(int(report.scrap), int(report.parts))
-	home["played"] = wasteland.played
-	var index := maxi(Career.KINDS.find(kind), 0)
-	var vehicles: Array = home.get("vehicles", [null, null, null, null]).duplicate()
-	while vehicles.size() < 4:
-		vehicles.append(null)
-	vehicles[index] = [0.0, 17.0, 0.0]
-	home["vehicles"] = vehicles
-	home["driving"] = index
-	var curtain := _curtain("HOME...")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_clear()
-	if report.wrecked:
-		await _open_yard(home, "YOU LIMPED HOME", "Your vehicle took a beating. Half the load was lost: %d scrap, %d parts" % [report.scrap, report.parts])
-	else:
-		await _open_yard(home, "BACK HOME", "Banked %d scrap and %d parts" % [report.scrap, report.parts])
-	save()
-	curtain.queue_free()
-	_busy = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-
-func open_workshop() -> void:
-	if yard == null or workshop != null or _pause != null:
-		return
-	yard.set_active(false)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	workshop = Workshop.new()
-	workshop.setup(career, sfx)
-	_layer.add_child(workshop)
-	workshop.closed.connect(close_workshop)
-
-
-func close_workshop() -> void:
-	if workshop == null:
-		return
-	workshop.queue_free()
-	workshop = null
-	yard.refresh_vehicles()
-	yard.set_active(true)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	save()
-
-
-func pause() -> void:
-	var world := _world()
-	if world == null or _pause != null or workshop != null:
-		return
-	save()
-	world.set_active(false)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var screen := PauseMenu.new()
-	screen.can_change_look = yard != null
-	_pause = screen
-	_layer.add_child(screen)
-	screen.resume.connect(resume)
-	screen.change_look.connect(change_look)
-	screen.quit_to_menu.connect(func() -> void:
-		save()
-		show_menu())
-
-
-func resume() -> void:
-	if _pause:
-		_pause.queue_free()
-		_pause = null
-	if _world():
-		_world().set_active(true)
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-
-## Back to the character creator from the junkyard; the yard waits outside the tree meanwhile.
-func change_look() -> void:
-	if _pause:
-		_pause.queue_free()
-		_pause = null
-	remove_child(yard)
-	studio = Stage.new()
-	add_child(studio)
-	creator = Customiser.new()
-	creator.setup(studio, yard.look, "SAVE LOOK")
-	_layer.add_child(creator)
-	creator.done.connect(_finish_look)
-	creator.cancelled.connect(_finish_look.bind({}))
-
-
-func _finish_look(look: Dictionary) -> void:
-	creator.queue_free()
-	creator = null
-	remove_child(studio)
-	studio.queue_free()
-	studio = null
-	add_child(yard)
-	yard.camera.current = true
-	if not look.is_empty():
-		yard.set_look(look)
-		save()
-	resume()
-
-
-func _world() -> Node:
-	if is_instance_valid(wasteland):
-		return wasteland
-	return yard if is_instance_valid(yard) else null
-
-
-func save() -> void:
-	if slot < 0 or career == null:
-		return
-	var data := {}
-	if is_instance_valid(wasteland) and wasteland.car:
-		data = {"look": wasteland.look.duplicate(), "played": wasteland.played, "out": wasteland.run_state(), "home": home}
-	elif is_instance_valid(yard) and yard.player:
-		var here := yard.save_data()
-		data = {"look": yard.look.duplicate(), "played": yard.played, "home": here}
-	else:
-		return
-	data["career"] = career.to_dict()
-	Profile.write(slot, data)
-	_since_save = 0.0
+func _build_stage() -> void:
+	_stage = Node3D.new()
+	add_child(_stage)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.55, 0.68, 0.85)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.85, 0.88, 0.95)
+	env.ambient_light_energy = 0.8
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var world := WorldEnvironment.new()
+	world.environment = env
+	_stage.add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-30, 35, 0)
+	sun.shadow_enabled = true
+	_stage.add_child(sun)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(80, 80)
+	ground.mesh = plane
+	ground.material_override = LP.mat(Color(0.22, 0.23, 0.25))
+	_stage.add_child(ground)
+	var parts := VanModel.build("van", Color(0.95, 0.95, 0.92))
+	_stage.add_child(parts.root)
+	parts.root.position = Vector3(2.6, 0, -3.5)
+	parts.root.rotation.y = 0.6
+	for i in 3:
+		var p := Plumber.new()
+		_stage.add_child(p)
+		p.build(Plumber.crew(i + 1))
+		p.position = Vector3(2.4 + i * 0.85, 0, 0.3 - i * 0.1)
+		p.rotation.y = -0.5 - i * 0.15
+	var hero := Plumber.new()
+	hero.name = "Hero"
+	_stage.add_child(hero)
+	hero.build(look)
+	hero.position = Vector3(1.5, 0, 0.8)
+	hero.rotation.y = -0.2
+	_stage_cam = Camera3D.new()
+	_stage_cam.fov = 38
+	_stage_cam.position = Vector3(-0.4, 1.5, 6.2)
+	_stage.add_child(_stage_cam)
+	_stage_cam.look_at(Vector3(1.4, 1.2, 0), Vector3.UP)
 
 
 func _process(delta: float) -> void:
-	var world := _world()
-	if world and world.active and not _busy and world.is_inside_tree():
-		_since_save += delta
-		if _since_save >= AUTOSAVE_SECONDS:
-			save()
+	_t += delta
+	if _stage and _stage.visible and _stage_cam:
+		_stage_cam.position.x = -0.4 + sin(_t * 0.25) * 0.8
+		_stage_cam.look_at(Vector3(1.4, 1.2, 0), Vector3.UP)
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if not _busy:
-			save()
-		get_tree().quit()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and _world() and _world().active and not _busy:
-		pause()
-	elif what == NOTIFICATION_PREDELETE:
-		# a yard waiting outside the tree while the creator is open is not freed with us
-		if is_instance_valid(yard) and not yard.is_inside_tree():
-			yard.free()
+# ------------------------------------------------------------------ menu
+
+func _show_menu() -> void:
+	if _menu:
+		_menu.queue_free()
+	_menu = CanvasLayer.new()
+	add_child(_menu)
+	_stage.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var box := VBoxContainer.new()
+	box.position = Vector2(80, 90)
+	box.add_theme_constant_override("separation", 6)
+	_menu.add_child(box)
+	box.add_child(Ui.label("PLUNGE BROS", 84, Color.WHITE, Ui.heading()))
+	_left(box.get_child(0))
+	var tag := Ui.label("Drive the van. Knock on doors. Fix the pipes. Get paid.", 20)
+	_left(tag)
+	box.add_child(tag)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 26)
+	box.add_child(gap)
+	var first: Button
+	var latest := Profile.latest()
+	if latest >= 0:
+		first = _entry(box, "CONTINUE", func() -> void: _start_slot(latest))
+	var fresh := _entry(box, "NEW GAME", _new_game)
+	first = first if first else fresh
+	_entry(box, "LOAD GAME", _show_slots)
+	_entry(box, "HOST WITH FRIENDS", _host)
+	var join_row := HBoxContainer.new()
+	var join := _entry(join_row, "JOIN", _join)
+	join.custom_minimum_size = Vector2(150, 56)
+	var edit := LineEdit.new()
+	edit.text = _address
+	edit.custom_minimum_size = Vector2(240, 44)
+	edit.placeholder_text = "host address"
+	edit.text_changed.connect(func(t: String) -> void: _address = t)
+	join_row.add_child(edit)
+	box.add_child(join_row)
+	_entry(box, "YOUR PLUMBER", _show_customise)
+	_entry(box, "SETTINGS", _show_settings)
+	_entry(box, "QUIT", func() -> void: get_tree().quit())
+	_note = Ui.label("", 18, Color(1.0, 0.85, 0.5))
+	_left(_note)
+	box.add_child(_note)
+	Ui.focus_later(first)
+
+
+func _left(label: Label) -> void:
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+
+func _entry(parent: Control, text: String, call: Callable) -> Button:
+	var button := Ui.button(text, Vector2(360, 52))
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.pressed.connect(call)
+	parent.add_child(button)
+	return button
+
+
+func _say(text: String) -> void:
+	if _note and is_instance_valid(_note):
+		_note.text = text
+
+
+func _show_slots() -> void:
+	_menu.queue_free()
+	_menu = CanvasLayer.new()
+	add_child(_menu)
+	var box := VBoxContainer.new()
+	box.position = Vector2(80, 120)
+	_menu.add_child(box)
+	box.add_child(Ui.label("LOAD GAME", 54, Color.WHITE, Ui.heading()))
+	_left(box.get_child(0))
+	var first: Button
+	for i in Profile.SLOTS:
+		var b := _entry(box, Profile.describe(i), func() -> void: _start_slot(i))
+		b.custom_minimum_size = Vector2(900, 52)
+		b.disabled = Profile.read(i).is_empty()
+		if not b.disabled and first == null:
+			first = b
+	var back := _entry(box, "BACK", _show_menu)
+	Ui.focus_later(first if first else back)
+
+
+func _show_settings() -> void:
+	_menu.queue_free()
+	_menu = CanvasLayer.new()
+	add_child(_menu)
+	var box := VBoxContainer.new()
+	box.position = Vector2(80, 120)
+	_menu.add_child(box)
+	box.add_child(Ui.label("SETTINGS", 54, Color.WHITE, Ui.heading()))
+	_left(box.get_child(0))
+	var names := {"fullscreen": "Fullscreen", "shadows": "Shadows", "sensitivity": "Mouse speed", "sound": "Sound"}
+	var first: Button
+	for key: String in names:
+		var b := Ui.button("", Vector2(520, 52))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var refresh := func() -> void:
+			var v: Variant = Profile.settings[key]
+			b.text = "%s:  %s" % [names[key], ("ON" if v else "OFF") if v is bool else str(v)]
+		refresh.call()
+		b.pressed.connect(func() -> void:
+			Profile.cycle(key, 1)
+			if key == "fullscreen":
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Profile.settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+			refresh.call())
+		box.add_child(b)
+		first = first if first else b
+	var back := _entry(box, "BACK", _show_menu)
+	Ui.focus_later(first)
+
+
+func _show_customise() -> void:
+	_menu.queue_free()
+	_menu = CanvasLayer.new()
+	add_child(_menu)
+	var box := VBoxContainer.new()
+	box.position = Vector2(80, 120)
+	_menu.add_child(box)
+	box.add_child(Ui.label("YOUR PLUMBER", 54, Color.WHITE, Ui.heading()))
+	_left(box.get_child(0))
+	var first: Button
+	var rows := [["face", "Face", 8], ["overall", "Overalls", 6], ["cap", "Cap", 2]]
+	for row: Array in rows:
+		var b := Ui.button("", Vector2(420, 52))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var key: String = row[0]
+		var refresh := func() -> void: b.text = "%s:  %d / %d" % [row[1], int(look[key]) + 1, int(row[2])]
+		refresh.call()
+		b.pressed.connect(func() -> void:
+			look[key] = (int(look[key]) + 1) % int(row[2])
+			look = Plumber.clean(look)
+			(_stage.get_node("Hero") as Plumber).build(look)
+			refresh.call())
+		box.add_child(b)
+		first = first if first else b
+	var back := _entry(box, "DONE", _show_menu)
+	Ui.focus_later(first)
+
+
+# ------------------------------------------------------------------ starting a game
+
+func _new_game() -> void:
+	slot = Profile.empty_slot()
+	if slot < 0:
+		slot = 0
+	seed_ = randi() % 100000
+	_launch({}, false)
+
+
+func _start_slot(i: int) -> void:
+	var data := Profile.read(i)
+	if data.is_empty():
+		return
+	slot = i
+	look = Plumber.clean(data.get("look"))
+	seed_ = int(data.get("seed", 1))
+	_launch(data.get("biz", {}), false)
+
+
+func _host() -> void:
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_server(PORT, MAX_FRIENDS) != OK:
+		_say("Could not open port %d" % PORT)
+		return
+	multiplayer.multiplayer_peer = peer
+	var latest := Profile.latest()
+	slot = latest if latest >= 0 else 0
+	var data: Dictionary = Profile.read(slot).get("biz", {}) if latest >= 0 else {}
+	seed_ = int(Profile.read(slot).get("seed", randi() % 100000)) if latest >= 0 else randi() % 100000
+	_launch(data, true)
+	hud.show_toast("Friends can join on port %d  -  tell them your address" % PORT, Color(0.7, 0.9, 1.0))
+
+
+func _join() -> void:
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_client(_address.strip_edges(), PORT) != OK:
+		_say("Bad address")
+		return
+	multiplayer.multiplayer_peer = peer
+	_say("Connecting to %s ..." % _address)
+
+
+func _launch(data: Dictionary, online: bool, as_client := false, seed_in := 0) -> void:
+	_menu.queue_free()
+	_menu = null
+	_stage.visible = false
+	if game:
+		game.queue_free()
+	game = Game.new()
+	game.name = "Game"
+	game.online = online or as_client
+	add_child(game)
+	if online or as_client:
+		game.start_online()
+	if as_client:
+		seed_ = seed_in
+	game.begin(seed_, data, look, not as_client)
+	if as_client:
+		game.biz.load_dict(data)
+		game.announce(look)
+	hud = Hud.new()
+	add_child(hud)
+	hud.setup(game)
+	game.saved_needed.connect(_save)
+	game.open_shop.connect(func() -> void:
+		var shop := Shop.new()
+		add_child(shop)
+		shop.setup(game))
+	_save()
+
+
+func _save() -> void:
+	if game == null or not game.is_host() or slot < 0:
+		return
+	Profile.write(slot, {"look": look, "seed": seed_, "biz": game.biz.to_dict()})
+
+
+func _peer_joined(id: int) -> void:
+	if game and game.is_host():
+		rpc_id(id, "_welcome", seed_, game.biz.to_dict())
+
+
+@rpc("authority", "reliable")
+func _welcome(seed_in: int, data: Dictionary) -> void:
+	if game != null:
+		return
+	_launch(data, true, true, seed_in)
+
+
+# ------------------------------------------------------------------ pausing
+
+func _unhandled_input(event: InputEvent) -> void:
+	if game == null or not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE):
+		return
+	if _pause:
+		_resume()
+	elif not game.input_locked:
+		_open_pause()
+
+
+func _open_pause() -> void:
+	_pause = CanvasLayer.new()
+	_pause.layer = 10
+	add_child(_pause)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pause.add_child(dim)
+	var box := VBoxContainer.new()
+	box.position = Vector2(120, 160)
+	dim.add_child(box)
+	box.add_child(Ui.label("PAUSED", 60, Color.WHITE, Ui.heading()))
+	_left(box.get_child(0))
+	var first := _entry(box, "RESUME", _resume)
+	_entry(box, "SAVE", func() -> void:
+		_save()
+		hud.show_toast("Saved", Color(0.6, 1, 0.7)))
+	_entry(box, "QUIT TO MENU", _to_menu)
+	game.input_locked = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not game.online:
+		get_tree().paused = false
+	Ui.focus_later(first)
+
+
+func _resume() -> void:
+	if _pause:
+		_pause.queue_free()
+		_pause = null
+	game.input_locked = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _to_menu() -> void:
+	_save()
+	if _pause:
+		_pause.queue_free()
+		_pause = null
+	if multiplayer.multiplayer_peer:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = null
+	if game:
+		game.queue_free()
+		game = null
+	if hud:
+		hud.queue_free()
+		hud = null
+	_show_menu()

@@ -1,76 +1,54 @@
 extends SceneTree
-## Pictures of preset characters, for checking the work.
-
 func _initialize() -> void:
-	# <folder> <preset:shot[:turn],...>
-	var args := OS.get_cmdline_user_args()
-	root.mode = Window.MODE_WINDOWED
-	root.size = Vector2i(900, 1300)
+	var folder: String = OS.get_cmdline_user_args()[0]
 	await process_frame
-	var stage := Stage.new()
-	root.add_child(stage)
-	var person := Person.new()
-	stage.add_child(person)
-	for job: String in args[1].split(","):
-		var parts := job.split(":")
-		var began := Time.get_ticks_msec()
-		person.build(_look(parts[0]))
-		print(job, " built in ms ", Time.get_ticks_msec() - began)
-		person.rotation.y = float(parts[2]) if parts.size() > 2 else 0.0
-		person.play(parts[3] if parts.size() > 3 else "idle", 1.0, 0.0)
-		person.animator.advance(0.4)
-		stage.frame(person, parts[1], true)
-		for i in 6:
-			await process_frame
-		root.get_texture().get_image().save_png("%s/%s.png" % [args[0], job.replace(":", "_")])
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.62, 0.8, 0.95)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.75, 0.8, 0.9)
+	e.ambient_light_energy = 0.8
+	var env := WorldEnvironment.new()
+	env.environment = e
+	root.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-45, 35, 0)
+	sun.shadow_enabled = true
+	root.add_child(sun)
+	var ground := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(60, 60)
+	ground.mesh = pm
+	ground.material_override = LP.mat(Color(0.5, 0.7, 0.4))
+	root.add_child(ground)
+	for i in 4:
+		var p := Plumber.new()
+		root.add_child(p)
+		p.build(Plumber.crew(i))
+		p.position = Vector3(i * 1.2 - 1.8, 0, 0)
+		if i == 2: p.pose("work")
+		if i == 3: p.pose("carry")
+		for k in 12: p.animate(0.05, 4.0 if i == 1 else 0.0)
+	var van := VanModel.build("van", Color(0.95, 0.95, 0.92))
+	root.add_child(van.root)
+	van.root.position = Vector3(-6, 0, -6)
+	van.root.rotation.y = 0.6
+	var truck := VanModel.build("truck", Color(0.95, 0.95, 0.92))
+	root.add_child(truck.root)
+	truck.root.position = Vector3(6, 0, -6)
+	truck.root.rotation.y = -0.6
+	var cab := VanModel.build("cab", Color.WHITE)
+	root.add_child(cab.root)
+	cab.root.position = Vector3(0, 0, -9)
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.fov = 38
+	cam.global_transform = Transform3D(Basis.looking_at(Vector3(0, -0.25, -1)), Vector3(0, 1.9, 6.2))
+	await process_frame
+	await process_frame
+	root.get_texture().get_image().save_png(folder + "/crew.png")
+	cam.global_transform = Transform3D(Basis.looking_at(Vector3(0.1, -0.2, -1)), Vector3(0, 4.5, 14))
+	await process_frame
+	await process_frame
+	root.get_texture().get_image().save_png(folder + "/vans.png")
 	quit()
-
-
-func _look(preset: String) -> Dictionary:
-	var look := Looks.standard()
-	match preset:
-		"raw":
-			look.legs_colour = ""
-			look.outfit = "Male_Adult_17"
-			look.face = "Male_Adult_17"
-		"black":
-			look.legs_colour = "#000000"
-			look.top_colour = "#000000"
-		"masked":
-			look.mask = "bandana"
-		"gear":
-			look.outfit = "Male_Adult_04"
-			look.face = "Male_Adult_04"
-			look.hat = "cap"
-			look.eyewear = "shades"
-			look.legs_colour = ""
-		"beanie":
-			look.outfit = "Male_Adult_05"
-			look.face = "Delivery_Male_01"
-			look.hat = "beanie"
-			look.hat_colour = "#b52a1e"
-			look.eyewear = "goggles"
-			look.legs_colour = ""
-		"dyed":
-			look.face = "Male_Adult_12"
-			look.top_colour = "#b52a1e"
-			look.legs_colour = "#4c6b2c"
-			look.shoes_colour = "#4a3526"
-		"woman":
-			look = Looks.clean({"sex": "female", "face": "Female_Adult_12", "outfit": "Female_Adult_04", "bag": "strap bag",
-					"legs_colour": ""})
-		"swapf":
-			look = Looks.clean({"sex": "female", "face": "Female_Adult_08", "outfit": "Female_Adult_07", "mask": "bandana",
-					"hat": "beanie", "bag": "none", "legs_colour": ""})
-	if preset.begins_with("outfit"):
-		var row: Array = Looks.OUTFITS.male[int(preset.substr(6))]
-		look.outfit = row[0]
-		look.legs_colour = ""
-		look.bag = "none"
-	if preset.begins_with("fem"):
-		var i := int(preset.substr(3))
-		look = Looks.clean({"sex": "female", "face": Looks.FACES.female[i], "outfit": Looks.OUTFITS.female[i][0], "bag": "none",
-				"legs_colour": ""})
-	if preset.begins_with("face"):
-		look.face = Looks.FACES.male[int(preset.substr(4))]
-	return look

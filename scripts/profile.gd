@@ -62,9 +62,10 @@ static func describe(slot: int) -> String:
 		return "SLOT %d   -   EMPTY" % (slot + 1)
 	var offset: int = int(Time.get_time_zone_from_system().bias) * 60
 	var when := Time.get_datetime_dict_from_unix_time(int(data.get("saved", 0.0)) + offset)
-	var career := Career.from_dict(data.get("career"))
-	return "SLOT %d   -   WEEK %d DAY %d   -   %d SCRAP   -   %02d/%02d/%d  %02d:%02d" % [slot + 1, career.week() + 1,
-			career.day_of_week(), career.scrap, when.day, when.month, when.year, when.hour, when.minute]
+	var biz := Biz.new()
+	biz.load_dict(data.get("biz", {}))
+	return "SLOT %d   -   DAY %d   -   $%d   -   %s   -   %02d/%02d/%d  %02d:%02d" % [slot + 1, biz.day, biz.money,
+			"LEVEL %d" % biz.level(), when.day, when.month, when.year, when.hour, when.minute]
 
 
 static func load_settings() -> void:
