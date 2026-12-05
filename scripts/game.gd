@@ -51,7 +51,6 @@ var cam_pitch := 0.35
 var cam_dist := 6.0
 var input_locked := false                    # a menu or a repair game has the keyboard
 var sun: DirectionalLight3D
-var sky_material: ProceduralSkyMaterial
 var environment: Environment
 var _since_state := 0.0
 var _since_pose := 0.0
@@ -122,29 +121,26 @@ func is_host() -> bool:
 
 
 func _environment() -> void:
-	sky_material = ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.27, 0.46, 0.74)
-	sky_material.sky_horizon_color = Color(0.72, 0.8, 0.88)
-	sky_material.ground_horizon_color = Color(0.72, 0.8, 0.88)
-	sky_material.ground_bottom_color = Color(0.55, 0.75, 0.55)
+	# the same scanned sky and filmic grading the Scrapyard used, so light and reflections come from a real sky
+	var pano := PanoramaSkyMaterial.new()
+	pano.panorama = load("res://assets/scene/sky.hdr")
 	var sky := Sky.new()
-	sky.sky_material = sky_material
+	sky.sky_material = pano
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
+	environment.sky_rotation.y = 2.4
+	environment.background_energy_multiplier = 0.85
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.4
-	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.ambient_light_energy = 0.9
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.0
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.25
-	environment.glow_bloom = 0.04
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 0.92
-	environment.adjustment_contrast = 1.06
+	environment.adjustment_saturation = 0.96
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.72, 0.8, 0.88)
+	environment.fog_light_color = Color(0.74, 0.72, 0.7)
 	environment.fog_density = 0.0016
+	environment.fog_sky_affect = 0.2
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
@@ -155,6 +151,8 @@ func _environment() -> void:
 	sun.shadow_enabled = Profile.settings.get("shadows", true)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 110.0
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_blur = 1.4
 	sun.shadow_bias = 0.12
 	sun.shadow_normal_bias = 2.5
 	add_child(sun)
@@ -588,10 +586,8 @@ func _camera(delta: float) -> void:
 	var warm := 1.0 - sin(day * PI)
 	sun.light_color = Color(1.0, 0.95 - warm * 0.2, 0.88 - warm * 0.4)
 	sun.light_energy = 0.8 + (1.0 - warm) * 0.25
-	sky_material.sky_top_color = Color(0.27, 0.46, 0.74).lerp(Color(0.35, 0.3, 0.6), warm * 0.8)
-	sky_material.sky_horizon_color = Color(0.72, 0.8, 0.88).lerp(Color(1.0, 0.68, 0.45), warm * 0.9)
-	sky_material.ground_horizon_color = sky_material.sky_horizon_color
-	environment.fog_light_color = sky_material.sky_horizon_color
+	environment.fog_light_color = Color(0.74, 0.72, 0.7).lerp(Color(0.85, 0.6, 0.45), warm * 0.8)
+	environment.ambient_light_energy = 0.9 - warm * 0.25
 	if me_avatar().seat >= 0 and int(van.driver) == me:
 		sfx.loop("engine", clampf(0.2 + absf(float(van.speed)) / 40.0, 0.2, 0.55), 0.55 + absf(float(van.speed)) / 22.0)
 	else:

@@ -8,7 +8,7 @@ static var _meshes := {}
 
 
 ## How many metres one tile of each surface texture covers.
-const TEX_SIZE := {"brick": 4.0, "plaster": 3.0, "roof": 3.0, "asphalt": 6.0, "concrete": 4.0, "grass": 5.0, "wood": 2.5, "tiles": 1.6, "rough": 3.0}
+const TEX_SIZE := {"brick": 4.0, "plaster": 3.0, "roof": 3.0, "asphalt": 6.0, "concrete": 4.0, "grass": 5.0, "wood": 2.5, "tiles": 1.6, "rough": 3.0, "ph_sand": 4.0, "ph_gsand": 7.0, "ph_iron": 3.0, "ph_rust": 3.0}
 
 
 ## Flat clean colours are the house style; set true to put the generated surface textures back.
@@ -16,17 +16,23 @@ static var textured := false
 
 
 static func mat(colour: Color, glow := 0.0, rough := 0.9, tex_ := "") -> StandardMaterial3D:
-	var tex := tex_ if textured else ""
+	var tex := tex_ if (textured or tex_.begins_with("ph_")) else ""
 	var key := "%s %.2f %.2f %s" % [colour.to_html(true), glow, rough, tex]
 	if not _mats.has(key):
 		var m := StandardMaterial3D.new()
 		m.albedo_color = colour
 		m.roughness = rough
 		if tex != "":
-			m.albedo_texture = load("res://assets/tex/%s.png" % tex)
-			m.normal_enabled = true
-			m.normal_texture = load("res://assets/tex/%s_n.png" % tex)
-			m.normal_scale = 0.3
+			if tex.begins_with("ph_"):      # Poly Haven scans shipped with the project
+				m.albedo_texture = load("res://assets/scene/%s_diff.jpg" % tex.trim_prefix("ph_"))
+				m.normal_enabled = true
+				m.normal_texture = load("res://assets/scene/%s_nor.jpg" % tex.trim_prefix("ph_"))
+				m.normal_scale = 1.0
+			else:
+				m.albedo_texture = load("res://assets/tex/%s.png" % tex)
+				m.normal_enabled = true
+				m.normal_texture = load("res://assets/tex/%s_n.png" % tex)
+				m.normal_scale = 0.3
 			m.roughness = 1.0
 			m.metallic_specular = 0.05
 			m.uv1_triplanar = true

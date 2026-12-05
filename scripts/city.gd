@@ -63,14 +63,16 @@ func build(parent: Node3D, new_seed: int) -> void:
 
 func _ground(b: Batch) -> void:
 	var size := extent() * 2.0 + 400.0
-	b.box(Vector3(size, 0.2, size), Vector3(0, -0.1, 0), Color(0.33, 0.5, 0.2))
+	b.tex = "ph_gsand"
+	b.box(Vector3(size, 0.2, size), Vector3(0, -0.1, 0), Color(0.5, 0.78, 0.28))
 	var reach := (HALF + 1) * CELL + 20.0
-	var asphalt := Color(0.27, 0.28, 0.32)
+	var asphalt := Color(0.3, 0.3, 0.33)
 	var white := Color(0.96, 0.96, 0.94)
 	for i in range(-HALF - 1, HALF + 1):
 		var at := street_at(i)
 		b.box(Vector3(ROAD, 0.06, reach * 2.0), Vector3(at, 0.03, 0), asphalt)
 		b.box(Vector3(reach * 2.0, 0.065, ROAD), Vector3(0, 0.033, at), asphalt)
+	b.tex = ""
 	for i in range(-HALF - 1, HALF + 1):
 		var at := street_at(i)
 		var d := -reach
@@ -98,13 +100,15 @@ func _ground(b: Batch) -> void:
 				b.box(Vector3(1.0, 0.02, 2.6), Vector3(cx + o, 0.085, cz + arm), white)
 				b.box(Vector3(2.6, 0.02, 1.0), Vector3(cx - arm, 0.09, cz + o), white)
 				b.box(Vector3(2.6, 0.02, 1.0), Vector3(cx + arm, 0.09, cz + o), white)
+	b.tex = ""
 	# the pavement round each block, a step up, with a lawn inside
 	for bx in range(-HALF, HALF + 1):
 		for bz in range(-HALF, HALF + 1):
 			var c := Vector3(bx * CELL, 0, bz * CELL)
-			b.box(Vector3(BLOCK, 0.14, BLOCK), c + Vector3(0, 0.07, 0), Color(0.66, 0.65, 0.62))
+			b.tex = "ph_gsand"
+			b.box(Vector3(BLOCK, 0.14, BLOCK), c + Vector3(0, 0.07, 0), Color(0.78, 0.77, 0.74))
 			b.box(Vector3(BLOCK + 0.5, 0.12, BLOCK + 0.5), c + Vector3(0, 0.06, 0), Color(0.5, 0.5, 0.49))
-			b.box(Vector3(BLOCK - 7.0, 0.04, BLOCK - 7.0), c + Vector3(0, 0.16, 0), Color(0.33, 0.5, 0.2))
+			b.box(Vector3(BLOCK - 7.0, 0.04, BLOCK - 7.0), c + Vector3(0, 0.16, 0), Color(0.5, 0.78, 0.28))
 	b.tex = ""
 
 
