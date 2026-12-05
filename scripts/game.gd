@@ -122,7 +122,7 @@ func is_host() -> bool:
 
 func _environment() -> void:
 	sky_material = ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.3, 0.55, 0.9)
+	sky_material.sky_top_color = Color(0.2, 0.5, 0.95)
 	sky_material.sky_horizon_color = Color(0.75, 0.88, 1.0)
 	sky_material.ground_horizon_color = Color(0.75, 0.88, 1.0)
 	sky_material.ground_bottom_color = Color(0.55, 0.75, 0.55)
@@ -132,12 +132,12 @@ func _environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.85
+	environment.ambient_light_energy = 0.6
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 0.9
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.78, 0.88, 1.0)
-	environment.fog_density = 0.0028
+	environment.fog_density = 0.0014
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
@@ -579,7 +579,7 @@ func _camera(delta: float) -> void:
 	var warm := 1.0 - sin(day * PI)
 	sun.light_color = Color(1.0, 0.95 - warm * 0.2, 0.88 - warm * 0.4)
 	sun.light_energy = 1.0 + (1.0 - warm) * 0.3
-	sky_material.sky_top_color = Color(0.3, 0.55, 0.9).lerp(Color(0.35, 0.3, 0.6), warm * 0.8)
+	sky_material.sky_top_color = Color(0.2, 0.5, 0.95).lerp(Color(0.35, 0.3, 0.6), warm * 0.8)
 	sky_material.sky_horizon_color = Color(0.75, 0.88, 1.0).lerp(Color(1.0, 0.68, 0.45), warm * 0.9)
 	sky_material.ground_horizon_color = sky_material.sky_horizon_color
 	environment.fog_light_color = sky_material.sky_horizon_color

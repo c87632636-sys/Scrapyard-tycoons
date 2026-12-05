@@ -11,7 +11,12 @@ static var _meshes := {}
 const TEX_SIZE := {"brick": 4.0, "plaster": 3.0, "roof": 3.0, "asphalt": 6.0, "concrete": 4.0, "grass": 5.0, "wood": 2.5, "tiles": 1.6, "rough": 3.0}
 
 
-static func mat(colour: Color, glow := 0.0, rough := 0.9, tex := "") -> StandardMaterial3D:
+## Flat clean colours are the house style; set true to put the generated surface textures back.
+static var textured := false
+
+
+static func mat(colour: Color, glow := 0.0, rough := 0.9, tex_ := "") -> StandardMaterial3D:
+	var tex := tex_ if textured else ""
 	var key := "%s %.2f %.2f %s" % [colour.to_html(true), glow, rough, tex]
 	if not _mats.has(key):
 		var m := StandardMaterial3D.new()

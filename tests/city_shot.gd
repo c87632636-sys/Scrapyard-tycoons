@@ -24,7 +24,7 @@ func _initialize() -> void:
 	root.add_child(cam)
 	cam.fov = 50
 	cam.far = 1500
-	var shots := [["top", Vector3(60, 330, 260), Vector3(0, 0, 0)], ["street", Vector3(0, 2.2, 60), Vector3(0, 3, -10)], ["depot", Vector3(10, 14, 40), Vector3(0, 2, -8)], ["shop", Vector3(74, 8, 40), Vector3(74, 3, -10)]]
+	var shots := [["house", Vector3(-70, 7, 110), Vector3(-80, 4, 60)], ["top", Vector3(60, 330, 260), Vector3(0, 0, 0)], ["street", Vector3(0, 2.2, 60), Vector3(0, 3, -10)], ["depot", Vector3(10, 14, 40), Vector3(0, 2, -8)], ["shop", Vector3(74, 8, 40), Vector3(74, 3, -10)]]
 	for sh in shots:
 		cam.global_transform = Transform3D(Basis.looking_at(sh[1 + 1] - sh[1], Vector3.UP), sh[1])
 		await process_frame
