@@ -77,6 +77,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.fov = 62.0
 	camera.far = 900.0
+	camera.near = 0.25
 	camera.current = true
 	add_child(camera)
 	fx_root = Node3D.new()
@@ -122,9 +123,9 @@ func is_host() -> bool:
 
 func _environment() -> void:
 	sky_material = ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.2, 0.5, 0.95)
-	sky_material.sky_horizon_color = Color(0.75, 0.88, 1.0)
-	sky_material.ground_horizon_color = Color(0.75, 0.88, 1.0)
+	sky_material.sky_top_color = Color(0.27, 0.46, 0.74)
+	sky_material.sky_horizon_color = Color(0.72, 0.8, 0.88)
+	sky_material.ground_horizon_color = Color(0.72, 0.8, 0.88)
 	sky_material.ground_bottom_color = Color(0.55, 0.75, 0.55)
 	var sky := Sky.new()
 	sky.sky_material = sky_material
@@ -132,22 +133,30 @@ func _environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.6
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 0.9
+	environment.ambient_light_energy = 0.4
+	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.tonemap_exposure = 1.0
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.25
+	environment.glow_bloom = 0.04
+	environment.adjustment_enabled = true
+	environment.adjustment_saturation = 0.92
+	environment.adjustment_contrast = 1.06
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.78, 0.88, 1.0)
-	environment.fog_density = 0.0014
+	environment.fog_light_color = Color(0.72, 0.8, 0.88)
+	environment.fog_density = 0.0016
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, 40, 0)
+	sun.light_color = Color(1.0, 0.95, 0.86)
+	sun.light_energy = 0.95
 	sun.shadow_enabled = Profile.settings.get("shadows", true)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 110.0
-	sun.shadow_bias = 0.05
-	sun.shadow_normal_bias = 1.0
+	sun.shadow_bias = 0.12
+	sun.shadow_normal_bias = 2.5
 	add_child(sun)
 
 
@@ -578,9 +587,9 @@ func _camera(delta: float) -> void:
 	sun.rotation_degrees = Vector3(lerpf(-18.0, -150.0, day) if false else -(18.0 + sin(day * PI) * 52.0), 40.0 + day * 60.0, 0)
 	var warm := 1.0 - sin(day * PI)
 	sun.light_color = Color(1.0, 0.95 - warm * 0.2, 0.88 - warm * 0.4)
-	sun.light_energy = 1.0 + (1.0 - warm) * 0.3
-	sky_material.sky_top_color = Color(0.2, 0.5, 0.95).lerp(Color(0.35, 0.3, 0.6), warm * 0.8)
-	sky_material.sky_horizon_color = Color(0.75, 0.88, 1.0).lerp(Color(1.0, 0.68, 0.45), warm * 0.9)
+	sun.light_energy = 0.8 + (1.0 - warm) * 0.25
+	sky_material.sky_top_color = Color(0.27, 0.46, 0.74).lerp(Color(0.35, 0.3, 0.6), warm * 0.8)
+	sky_material.sky_horizon_color = Color(0.72, 0.8, 0.88).lerp(Color(1.0, 0.68, 0.45), warm * 0.9)
 	sky_material.ground_horizon_color = sky_material.sky_horizon_color
 	environment.fog_light_color = sky_material.sky_horizon_color
 	if me_avatar().seat >= 0 and int(van.driver) == me:

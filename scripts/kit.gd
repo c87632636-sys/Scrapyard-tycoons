@@ -26,6 +26,7 @@ static func _load(path: String) -> Array:
 	var inst: Node = scene.instantiate()
 	var box := AABB()
 	var first := true
+	_suburban = path.contains("/suburban/")
 	_collect(inst, Transform3D.IDENTITY, out)
 	for part: Dictionary in out:
 		var a: AABB = (part.local as Transform3D) * (part.mesh as Mesh).get_aabb()
@@ -42,9 +43,62 @@ static func _collect(node: Node, xf: Transform3D, out: Array) -> void:
 	if node is Node3D:
 		here = xf * (node as Node3D).transform
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		_grade((node as MeshInstance3D).mesh)
 		out.append({"mesh": (node as MeshInstance3D).mesh, "local": here})
 	for child in node.get_children():
 		_collect(child, here, out)
+
+
+static var _suburban := false
+static var _graded := {}      # texture/material ids already toned down
+const SATURATION := 0.85
+
+
+## Tones the packs' candy palette towards natural colours: less saturation, a touch darker, matte surfaces.
+static func _grade(mesh: Mesh) -> void:
+	for i in mesh.get_surface_count():
+		var m := mesh.surface_get_material(i) as BaseMaterial3D
+		if m == null or _graded.has(m.get_instance_id()):
+			continue
+		_graded[m.get_instance_id()] = true
+		var copy := m.duplicate() as BaseMaterial3D
+		copy.roughness = 0.88
+		copy.metallic = 0.0
+		copy.metallic_specular = 0.25
+		var tex := copy.albedo_texture
+		if tex != null:
+			var img := tex.get_image()
+			if img != null:
+				if img.is_compressed():
+					img.decompress()
+				img.convert(Image.FORMAT_RGBA8)
+				for y in img.get_height():
+					for x in img.get_width():
+						var c := img.get_pixel(x, y)
+						var l := c.get_luminance()
+						c = Color(lerpf(l, c.r, SATURATION), lerpf(l, c.g, SATURATION), lerpf(l, c.b, SATURATION), c.a)
+						img.set_pixel(x, y, c.darkened(0.3))
+				copy.albedo_texture = ImageTexture.create_from_image(img)
+		else:
+			var c := copy.albedo_color
+			if _suburban:
+				c = _real_house_colour(c)
+			var l := c.get_luminance()
+			copy.albedo_color = Color(lerpf(l, c.r, SATURATION), lerpf(l, c.g, SATURATION), lerpf(l, c.b, SATURATION), c.a).darkened(0.3)
+		_graded[copy.get_instance_id()] = true
+		mesh.surface_set_material(i, copy)
+
+
+## Kenney's houses come in pastel pink and mint; swap those for brick and slate so the street reads as a real one.
+static func _real_house_colour(c: Color) -> Color:
+	if c.s > 0.12 or c.get_luminance() < 0.7:
+		if c.h > 0.35 and c.h < 0.6 and c.v > 0.7:      # mint / pale blue roofs and trim -> slate
+			return Color(0.32, 0.3, 0.32)
+		if (c.h < 0.08 or c.h > 0.93) and c.v > 0.8:     # pink walls -> brick
+			return Color(0.62, 0.34, 0.26)
+	if c.v > 0.93 and c.s < 0.15:                         # white trim -> cream
+		return Color(0.9, 0.87, 0.8)
+	return c
 
 
 ## The model's own bounding box (unscaled).
