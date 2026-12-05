@@ -1146,8 +1146,18 @@ func _spawn_traffic() -> void:
 		_car_place(c)
 
 
+const KIT_CARS := ["car_taxi", "car_sedan", "car_hatchback", "car_stationwagon", "car_sedan", "bus", "car_police"]
+
+
 func _car_node(c: Dictionary, index: int) -> void:
 	var kind: String = CAR_KINDS[int(c.kind)]
+	if kind != "bus":
+		var model := Kit.node(Kit.CITY % KIT_CARS[int(c.kind)], 4.6)
+		add_child(model)
+		c["node"] = model
+		c["parts"] = {"root": model, "wheels": [], "steer": [], "seats": [], "half": Vector2(0.9, 2.2)}
+		c["half"] = 2.2
+		return
 	var parts := VanModel.build(kind, CAR_COLOURS[(index * 3) % CAR_COLOURS.size()], Color(0.9, 0.9, 0.9))
 	add_child(parts.root)
 	c["node"] = parts.root

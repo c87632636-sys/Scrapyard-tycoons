@@ -61,14 +61,9 @@ static func build(parent: Node3D, job: Dictionary, solids: Solids, palette_seed 
 	solids.add(Rect2(Vector2(origin.x + W * 0.5, origin.z - D * 0.5), Vector2(1.0, D + 1.0)), group)
 	solids.add(Rect2(Vector2(origin.x - W * 0.5, origin.z + D * 0.5), Vector2(W * 0.5 - 1.5, 1.0)), group)
 	solids.add(Rect2(Vector2(origin.x + 1.5, origin.z + D * 0.5), Vector2(W * 0.5 - 1.5, 1.0)), group)
-	# furniture that does not matter
-	_sofa(batch, solids, group, origin, Vector2(-1.5, 4.5), Color(0.5, 0.35, 0.55))
-	batch.box(Vector3(3.0, 0.05, 2.0), Vector3(-1.5, 0.15, 1.8), Color(0.75, 0.3, 0.3))
-	batch.box(Vector3(1.6, 0.5, 0.9), Vector3(-1.5, 0.45, 1.8), Color(0.45, 0.3, 0.2))
-	solids.add(Rect2(Vector2(origin.x - 2.3, origin.z + 1.35), Vector2(1.6, 0.9)), group)
-	batch.prism(6, 0.35, 0.3, 0.7, Vector3(5.5, 0.5, 5.8), Color(0.7, 0.4, 0.3))
-	batch.prism(6, 0.6, 0.0, 1.2, Vector3(5.5, 1.3, 5.8), Color(0.25, 0.6, 0.3))
-	solids.add(Rect2(Vector2(origin.x + 5.1, origin.z + 5.4), Vector2(0.8, 0.8)), group)
+	# furniture that does not matter: real models from the CC0 furniture and kitchen packs
+	batch.box(Vector3(1.6, 1.2, 0.1), Vector3(-5.0, 2.4, -D * 0.5 + 0.03), wall_colour.darkened(0.08))
+	_decorate(root, solids, group, origin, rng)
 	batch.commit(root, false)
 
 	# fixtures: each fault takes the next free spot in the pool for its kind
@@ -138,6 +133,62 @@ static func build(parent: Node3D, job: Dictionary, solids: Solids, palette_seed 
 	return {"root": root, "origin": origin, "spawn": origin + Vector3(0, 0, D * 0.5 - 2.2), "exit": origin + Vector3(0, 0, D * 0.5 - 0.6),
 			"valve": origin + Vector3(VALVE.x - 1.4, 0, VALVE.y), "valve_node": valve_node, "spots": spots, "visuals": visuals,
 			"puddle": puddle, "group": group}
+
+
+## Puts one model in the room. `at` is on the floor plan, `yaw` in degrees (0 faces the front of the room, +z).
+## `solid` makes it block the player; `lift` raises it off the floor (pictures, lamps on tables).
+static func _put(root: Node3D, solids: Solids, group: String, origin: Vector3, path: String, at: Vector2, yaw := 0.0, solid := true, lift := 0.0, scale_ := 1.0) -> Vector2:
+	scale_ *= 0.55 if path.contains("/kitchen/") else 0.75
+	var n := Kit.node(path, scale_)
+	n.position = Vector3(at.x, 0.1 + lift, at.y)
+	n.rotation_degrees.y = yaw
+	root.add_child(n)
+	var box: AABB = Kit.bounds(path)
+	var size := Vector2(box.size.x, box.size.z) * scale_
+	if absf(fposmod(yaw, 180.0) - 90.0) < 1.0:
+		size = Vector2(size.y, size.x)
+	if solid:
+		solids.add(Rect2(Vector2(origin.x + at.x, origin.z + at.y) - size * 0.5, size), group)
+	return size
+
+
+static func _decorate(root: Node3D, solids: Solids, group: String, origin: Vector3, rng: RandomNumberGenerator) -> void:
+	var F := Kit.FURNITURE
+	var K := Kit.KITCHEN
+	var pick := func(list: Array) -> String: return list[rng.randi() % list.size()]
+	# living corner: rug, sofa with cushions, coffee table, armchair, lamp
+	var rug: String = pick.call(["rug_rectangle_A", "rug_rectangle_B", "rug_rectangle_stripes_A", "rug_rectangle_stripes_B", "rug_oval_A", "rug_oval_B"])
+	_put(root, solids, group, origin, F % rug, Vector2(1.5, 1.2), 0.0, false, -0.05, 1.6)
+	_put(root, solids, group, origin, F % "couch_pillows", Vector2(1.5, 3.7), 180.0)
+	_put(root, solids, group, origin, F % pick.call(["table_low", "table_small"]), Vector2(1.5, 1.2))
+	_put(root, solids, group, origin, F % pick.call(["armchair", "armchair_pillows"]), Vector2(-2.5, 1.3), 90.0)
+	_put(root, solids, group, origin, F % "lamp_standing", Vector2(-3.4, 3.8))
+	_put(root, solids, group, origin, F % pick.call(["cactus_medium_A", "cactus_medium_B"]), Vector2(5.4, 5.8))
+	# along the walls
+	_put(root, solids, group, origin, F % pick.call(["shelf_B_large_decorated", "shelf_A_big"]), Vector2(8.5, -0.35), -90.0)
+	_put(root, solids, group, origin, F % pick.call(["shelf_B_small_decorated", "cabinet_medium_decorated"]), Vector2(-8.5, 0.6), 90.0)
+	_put(root, solids, group, origin, F % "cabinet_small_decorated", Vector2(-2.6, -6.5))
+	_put(root, solids, group, origin, F % "cabinet_medium_decorated", Vector2(2.6, -6.4))
+	_put(root, solids, group, origin, F % "pictureframe_large_A", Vector2(-5.0, -6.85), 0.0, false, 2.0)
+	_put(root, solids, group, origin, F % "pictureframe_medium", Vector2(2.6, -6.85), 0.0, false, 2.6)
+	_put(root, solids, group, origin, F % "pictureframe_small_B", Vector2(-8.85, -3.3), 90.0, false, 2.4)
+	_put(root, solids, group, origin, F % "pictureframe_large_B", Vector2(8.85, -5.0), -90.0, false, 2.4)
+	# the front-left corner is a kitchen run or a bedroom, depending on the house
+	if rng.randf() < 0.65:
+		var x := -8.4
+		for part: String in ["fridge_B", "kitchencounter_straight_A", "stove_single", "kitchencounter_sink", "kitchencabinet"]:
+			var sz := _put(root, solids, group, origin, K % part, Vector2(x, 6.2), 180.0)
+			x += sz.x * 0.5
+			# step along by this piece's half width and the next one's (approximated by this one's)
+			x += sz.x * 0.5
+		_put(root, solids, group, origin, K % "extractorhood", Vector2(-4.9, 6.45), 180.0, false, 2.6)
+		_put(root, solids, group, origin, K % "kitchentable_A", Vector2(-5.2, 4.2))
+		_put(root, solids, group, origin, K % "chair_A", Vector2(-6.4, 4.2), 90.0)
+		_put(root, solids, group, origin, K % "chair_B", Vector2(-4.0, 4.2), -90.0)
+	else:
+		_put(root, solids, group, origin, F % pick.call(["bed_double_A", "bed_double_B"]), Vector2(-5.6, 5.4), 180.0)
+		_put(root, solids, group, origin, F % "lamp_table", Vector2(-3.7, 6.2), 0.0, true, 0.0)
+		_put(root, solids, group, origin, F % "chair_stool", Vector2(-3.2, 4.6))
 
 
 static func _sofa(batch: Batch, solids: Solids, group: String, origin: Vector3, at: Vector2, colour: Color) -> void:

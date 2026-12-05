@@ -23,3 +23,9 @@ Vans, props and room fixtures are still simple low-poly shapes.
 `godot --headless --path . -s res://tests/rules.gd` checks the job/pay/upgrade/save rules.
 
 Credits: Rocketbox Avatar Library (Microsoft, MIT); fonts under the SIL OFL.
+
+## Credits
+- Characters: Microsoft Rocketbox avatars (MIT).
+- Houses, trees, fences: Kenney City Kit (Suburban) - CC0.
+- Buildings, cars, street furniture, furniture and kitchen props: KayKit City Builder Bits, Furniture Bits, Restaurant Bits - CC0.
+- Fonts: SIL Open Font License.

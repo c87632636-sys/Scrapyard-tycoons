@@ -24,6 +24,7 @@ var shop_pos := Vector3.ZERO
 var parking: Array[Vector3] = []
 var root: Node3D
 var _rng := RandomNumberGenerator.new()
+var kit := Kit.new()
 
 
 static func extent() -> float:
@@ -55,13 +56,14 @@ func build(parent: Node3D, new_seed: int) -> void:
 	walls.commit(root)
 	roofs.commit(root)
 	detail.commit(root)
+	kit.commit(root)
 
 
 # ------------------------------------------------------------------ the ground
 
 func _ground(b: Batch) -> void:
 	var size := extent() * 2.0 + 400.0
-	b.box(Vector3(size, 0.2, size), Vector3(0, -0.1, 0), Color(0.42, 0.74, 0.28))
+	b.box(Vector3(size, 0.2, size), Vector3(0, -0.1, 0), Color(0.46, 0.8, 0.3))
 	var reach := (HALF + 1) * CELL + 20.0
 	var asphalt := Color(0.27, 0.28, 0.32)
 	var white := Color(0.96, 0.96, 0.94)
@@ -102,8 +104,7 @@ func _ground(b: Batch) -> void:
 			var c := Vector3(bx * CELL, 0, bz * CELL)
 			b.box(Vector3(BLOCK, 0.14, BLOCK), c + Vector3(0, 0.07, 0), Color(0.9, 0.9, 0.92))
 			b.box(Vector3(BLOCK + 0.5, 0.12, BLOCK + 0.5), c + Vector3(0, 0.06, 0), Color(0.62, 0.64, 0.68))
-			b.box(Vector3(BLOCK, 0.145, BLOCK), c + Vector3(0, 0.0725, 0), Color(0.9, 0.9, 0.92))
-			b.box(Vector3(BLOCK - 7.0, 0.04, BLOCK - 7.0), c + Vector3(0, 0.16, 0), Color(0.38, 0.78, 0.22))
+			b.box(Vector3(BLOCK - 7.0, 0.04, BLOCK - 7.0), c + Vector3(0, 0.16, 0), Color(0.46, 0.82, 0.26))
 	b.tex = ""
 
 
@@ -139,90 +140,41 @@ func _block(cell: Vector2i, walls: Batch, roofs: Batch, detail: Batch) -> void:
 		_tree(detail, p, _rng.randf_range(0.9, 1.5))
 
 
-func _building(kind: String, at: Vector3, face: Vector3, lot: float, walls: Batch, roofs: Batch, detail: Batch, cell: Vector2i, k: int) -> void:
-	var wall: Color = WALLS[_rng.randi() % WALLS.size()]
-	var roof: Color = ROOFS[_rng.randi() % ROOFS.size()]
-	var right := Vector3(-face.z, 0, face.x)
-	var w := 12.0
-	var d := 12.0
-	var h := 5.0
+const HOUSES := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+const SHOPS := ["building_A_withoutBase", "building_B_withoutBase"]
+const FLATS := ["building_C_withoutBase", "building_D_withoutBase", "building_E_withoutBase", "building_F_withoutBase", "building_G_withoutBase", "building_H_withoutBase"]
+const HOUSE_SCALE := 8.0
+const BUILDING_SCALE := 6.0
+
+
+func _building(kind: String, at: Vector3, face: Vector3, _lot: float, _walls: Batch, _roofs: Batch, detail: Batch, cell: Vector2i, k: int) -> void:
+	var path := ""
+	var scale_ := HOUSE_SCALE
+	var pick := _rng.randi()
 	match kind:
 		"house":
-			w = _rng.randf_range(10.0, 13.0)
-			d = _rng.randf_range(10.0, 12.0)
-			h = _rng.randf_range(4.2, 6.5)
+			path = Kit.SUBURBAN % ("house_type%02d" % HOUSES[pick % HOUSES.size()])
 		"shop":
-			w = 14.5
-			d = 13.0
-			h = 4.8
-		"flat":
-			w = 13.0
-			d = 13.0
-			h = _rng.randf_range(10.0, 17.0)
-	var turn := atan2(face.x, face.z)       # the yaw that points the local +z at `face`
+			path = Kit.CITY % SHOPS[pick % SHOPS.size()]
+			scale_ = BUILDING_SCALE
+		_:
+			path = Kit.CITY % FLATS[pick % FLATS.size()]
+			scale_ = BUILDING_SCALE
+	var box := Kit.bounds(path)
+	var w := box.size.x * scale_
+	var d := box.size.z * scale_
+	var turn := atan2(face.x, face.z)       # the yaw that points the model's +z (its front) at `face`
 	var local := func(p: Vector3) -> Vector3: return at + Vector3(p.x, 0, p.z).rotated(Vector3.UP, turn) + Vector3(0, p.y, 0)
-	# the body, and a plinth
-	walls.tex = "brick" if (k + cell.x * 3 + cell.y * 5) % 3 == 0 else "plaster"
-	if walls.tex == "brick":
-		wall = Color(0.78, 0.45, 0.36).lerp(wall, 0.25)
-	walls.box(Vector3(w, h, d), local.call(Vector3(0, h * 0.5 + 0.14, 0)), wall, turn)
-	walls.box(Vector3(w + 0.3, 0.5, d + 0.3), local.call(Vector3(0, 0.4, 0)), wall.darkened(0.2), turn)
-	walls.tex = ""
+	kit.put(path, Vector3(at.x, 0.17, at.z), turn, scale_)
+	# a path from the door to the pavement, and a bush or two
+	detail.box(Vector3(2.2, 0.05, 7.0), local.call(Vector3(0, 0.19, d * 0.5 + 3.5)), Color(0.86, 0.84, 0.8), turn)
 	if kind == "house":
-		var rise := w * 0.32
-		var base := Transform3D(Basis(Vector3.UP, turn), local.call(Vector3(0, h + 0.14, 0)))
-		roofs.tex = "roof"
-		roofs.add(Batch._gable_mesh(w + 1.2, d + 1.2, rise), base, roof)
-		roofs.tex = ""
-		detail.box(Vector3(1.0, 2.4, 1.0), local.call(Vector3(w * 0.25, h + rise * 0.6, -d * 0.2)), Color(0.55, 0.3, 0.25), turn)
-	elif kind == "shop":
-		roofs.box(Vector3(w + 0.6, 0.5, d + 0.6), local.call(Vector3(0, h + 0.4, 0)), roof.darkened(0.3), turn)
-		# an awning over the shop window
-		var awning_colour: Color = [Color(0.9, 0.25, 0.25), Color(0.2, 0.55, 0.85), Color(0.25, 0.7, 0.4)][(cell.x + cell.y + k + 9) % 3]
-		detail.box(Vector3(w * 0.9, 0.2, 2.2), local.call(Vector3(0, 3.0, d * 0.5 + 1.0)), awning_colour, turn)
+		for side: float in [-1.0, 1.0]:
+			kit.put(Kit.CITY % "bush", local.call(Vector3(side * (w * 0.5 + 0.5), 0.17, d * 0.5 - 0.5)), _rng.randf() * TAU, 3.0)
+			if _rng.randf() < 0.6:
+				_tree(detail, local.call(Vector3(side * (w * 0.5 + 3.5), 0.17, d * 0.1)), _rng.randf_range(0.7, 1.0))
 	else:
-		roofs.box(Vector3(w + 0.4, 0.5, d + 0.4), local.call(Vector3(0, h + 0.4, 0)), Color(0.4, 0.4, 0.42), turn)
-		detail.box(Vector3(2.5, 1.8, 2.5), local.call(Vector3(w * 0.25, h + 1.4, 0)), Color(0.6, 0.6, 0.62), turn)
-	# windows in rows across the front and sides
-	var floors := maxi(1, int(h / 3.2))
-	var glass := Color(0.55, 0.78, 0.9)
-	for f in floors:
-		var y := 2.3 + f * 3.2 if kind != "shop" else 2.4
-		if y > h - 0.8:
-			continue
-		var columns := int(w / 3.6)
-		for c in columns:
-			var x := (c - (columns - 1) * 0.5) * 3.4
-			if f == 0 and absf(x) < 1.8 and kind != "shop":
-				continue
-			var big := kind == "shop" and f == 0
-			var ww := 2.0 if not big else 3.0
-			var wh := 1.4 if not big else 1.8
-			detail.box(Vector3(ww + 0.35, wh + 0.35, 0.16), local.call(Vector3(x * (1.0 if not big else 1.3), y, d * 0.5 + 0.0)), Color(0.97, 0.97, 0.95), turn)
-			detail.box(Vector3(ww, wh, 0.2), local.call(Vector3(x * (1.0 if not big else 1.3), y, d * 0.5 + 0.04)), glass, turn)
-			detail.box(Vector3(0.1, wh, 0.22), local.call(Vector3(x * (1.0 if not big else 1.3), y, d * 0.5 + 0.05)), Color(0.97, 0.97, 0.95), turn)
-		for side: float in [-1.0, 1.0]:
-			for z in [-d * 0.2, d * 0.2]:
-				detail.box(Vector3(0.2, 1.4, 1.8), local.call(Vector3(side * (w * 0.5 + 0.02), y, z)), glass, turn)
-	# door, step and a lamp
-	var door_colour := Color(0.5, 0.25, 0.2) if kind != "shop" else Color(0.2, 0.2, 0.25)
-	detail.box(Vector3(1.6, 2.5, 0.3), local.call(Vector3(0, 1.4, d * 0.5 + 0.03)), door_colour, turn)
-	detail.box(Vector3(2.4, 0.2, 1.6), local.call(Vector3(0, 0.2, d * 0.5 + 0.8)), Color(0.8, 0.8, 0.8), turn)
-	# a path out to the pavement
-	detail.box(Vector3(1.8, 0.05, 6.0), local.call(Vector3(0, 0.19, d * 0.5 + 4.6)), Color(0.82, 0.8, 0.76), turn)
-	if kind == "house":
-		# a porch roof on two white posts, and a chimney
-		detail.box(Vector3(3.4, 0.22, 2.0), local.call(Vector3(0, 3.3, d * 0.5 + 1.0)), roof.darkened(0.1), turn)
-		for sx: float in [-1.5, 1.5]:
-			detail.box(Vector3(0.2, 3.1, 0.2), local.call(Vector3(sx, 1.7, d * 0.5 + 1.8)), Color(0.97, 0.97, 0.95), turn)
-	elif kind == "flat":
-		detail.box(Vector3(w + 0.1, 0.5, d + 0.1), local.call(Vector3(0, 3.1, 0)), Color(0.35, 0.35, 0.4), turn)
-	detail.box(Vector3(0.3, 0.3, 0.3), local.call(Vector3(1.4, 2.9, d * 0.5 + 0.2)), Color(1.0, 0.9, 0.5), turn)
-	if kind == "house":
-		for side: float in [-1.0, 1.0]:
-			_tree(detail, local.call(Vector3(side * (w * 0.5 + 2.2), 0, d * 0.5 + 2.0)), 0.8)
-		detail.box(Vector3(w + 3.0, 0.6, 0.15), local.call(Vector3(0, 0.5, d * 0.5 + 3.4)), Color(0.95, 0.95, 0.9), turn)
-	# a name over the shop door and over each block's flat entrance is added by the world as a label
+		kit.put(Kit.CITY % "bush", local.call(Vector3(-w * 0.5 - 1.0, 0.17, d * 0.5)), 0.0, 3.0)
 	var rect_centre := Vector2(at.x, at.z)
 	var size := Vector2(w, d) if absf(face.z) > 0.5 else Vector2(d, w)
 	_add_box(Rect2(rect_centre - size * 0.5, size))
@@ -261,39 +213,36 @@ func _tree(detail: Batch, p: Vector3, size_in: float) -> void:
 	detail.ball(snappedf(1.6 * size, 0.1), crown + Vector3(0, 0.4 * size, 0), greens[0])
 
 
-func _lamps(detail: Batch) -> void:
-	var dark := Color(0.2, 0.22, 0.26)
-	var reach := HALF * CELL + BLOCK * 0.5
+func _lamps(_detail: Batch) -> void:
 	for i in range(-HALF - 1, HALF + 1):
 		var street := street_at(i)
 		for j in range(-HALF, HALF + 1):
 			var along := j * CELL
 			for end: float in [-1.0, 1.0]:
 				var off := end * (ROAD * 0.5 + 0.9)
-				for pos: Vector3 in [Vector3(street + off, 0, along + 14.0), Vector3(street + off, 0, along - 14.0)]:
-					_lamp(detail, pos, -signf(off), true, dark)
-				for pos: Vector3 in [Vector3(along + 14.0, 0, street + off), Vector3(along - 14.0, 0, street + off)]:
-					_lamp(detail, pos, -signf(off), false, dark)
-	# traffic lights on the corners of each junction
+				for dz: float in [-14.0, 14.0]:
+					kit.put(Kit.CITY % "streetlight", Vector3(street + off, 0.14, along + dz), PI if off < 0.0 else 0.0, 6.5, false)
+					kit.put(Kit.CITY % "streetlight", Vector3(along + dz, 0.14, street + off), -PI * 0.5 if off < 0.0 else PI * 0.5, 6.5, false)
+	# traffic lights on two corners of each junction, facing the oncoming road
 	for i in range(-HALF - 1, HALF + 1):
 		for j in range(-HALF - 1, HALF + 1):
 			var cx := street_at(i)
 			var cz := street_at(j)
 			for sx: float in [-1.0, 1.0]:
-				for sz: float in [-1.0, 1.0]:
-					var p := Vector3(cx + sx * (ROAD * 0.5 + 0.8), 0, cz + sz * (ROAD * 0.5 + 0.8))
-					detail.box(Vector3(0.18, 4.0, 0.18), p + Vector3(0, 2.0, 0), dark)
-					detail.box(Vector3(0.5, 1.3, 0.5), p + Vector3(0, 4.2, 0), Color(0.12, 0.12, 0.14))
-					detail.box(Vector3(0.3, 0.3, 0.1), p + Vector3(0, 4.55, 0.26), Color(0.95, 0.25, 0.2))
-					detail.box(Vector3(0.3, 0.3, 0.1), p + Vector3(0, 4.2, 0.26), Color(1.0, 0.8, 0.2))
-					detail.box(Vector3(0.3, 0.3, 0.1), p + Vector3(0, 3.85, 0.26), Color(0.3, 0.9, 0.4))
-
-
-func _lamp(detail: Batch, p: Vector3, toward: float, along_z: bool, colour: Color) -> void:
-	detail.box(Vector3(0.18, 6.5, 0.18), p + Vector3(0, 3.25, 0), colour)
-	var arm := Vector3(toward * 1.6, 0, 0) if along_z else Vector3(0, 0, toward * 1.6)
-	detail.box(Vector3(1.8 if along_z else 0.14, 0.14, 0.14 if along_z else 1.8), p + Vector3(0, 6.5, 0) + arm * 0.5, colour)
-	detail.box(Vector3(0.9 if along_z else 0.4, 0.14, 0.4 if along_z else 0.9), p + Vector3(0, 6.38, 0) + arm, Color(1.0, 0.95, 0.75))
+				var p := Vector3(cx + sx * (ROAD * 0.5 + 0.8), 0.14, cz + sx * (ROAD * 0.5 + 0.8))
+				kit.put(Kit.CITY % "trafficlight_A", p, 0.0 if sx < 0.0 else PI, 5.5, false)
+				kit.put(Kit.CITY % "trafficlight_B", Vector3(p.x, 0.14, cz - sx * (ROAD * 0.5 + 0.8)), PI * 0.5 if sx < 0.0 else -PI * 0.5, 5.5, false)
+	# the odd bench, hydrant and dumpster on the pavement
+	for bx in range(-HALF, HALF + 1):
+		for bz in range(-HALF, HALF + 1):
+			var c := Vector3(bx * CELL, 0, bz * CELL)
+			var pick := (bx * 7 + bz * 3 + seed_) % 4
+			if pick == 0:
+				kit.put(Kit.CITY % "firehydrant", c + Vector3(-BLOCK * 0.5 + 1.2, 0.14, 8.0), 0.0, 3.2)
+			elif pick == 1:
+				kit.put(Kit.CITY % "bench", c + Vector3(BLOCK * 0.5 - 1.6, 0.14, -9.0), -PI * 0.5, 3.2)
+			elif pick == 2:
+				kit.put(Kit.CITY % "dumpster", c + Vector3(10.0, 0.14, BLOCK * 0.5 - 1.6), PI, 3.0)
 
 
 # ------------------------------------------------------------------ the special blocks
