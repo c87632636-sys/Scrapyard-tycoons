@@ -52,7 +52,15 @@ func build(parent: Node3D, new_seed: int) -> void:
 			_block(Vector2i(bx, bz), walls, roofs, detail)
 	_scenery(detail)
 	_lamps(detail)
+	var before := root.get_child_count()
 	ground.commit(root, false)
+	# flat paving and lawn take no shadow-map shading: it only shows up as moire on such big flat areas
+	for i in range(before, root.get_child_count()):
+		var mi := root.get_child(i) as MeshInstance3D
+		if mi != null and mi.material_override is StandardMaterial3D:
+			var m := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+			m.disable_receive_shadows = true
+			mi.material_override = m
 	walls.commit(root)
 	roofs.commit(root)
 	detail.commit(root)
@@ -63,10 +71,9 @@ func build(parent: Node3D, new_seed: int) -> void:
 
 func _ground(b: Batch) -> void:
 	var size := extent() * 2.0 + 400.0
-	b.tex = "ph_gsand"
-	b.box(Vector3(size, 0.2, size), Vector3(0, -0.1, 0), Color(0.5, 0.78, 0.28))
+	b.box(Vector3(size, 0.2, size), Vector3(0, -0.1, 0), Color(0.5, 0.74, 0.3))
 	var reach := (HALF + 1) * CELL + 20.0
-	var asphalt := Color(0.3, 0.3, 0.33)
+	var asphalt := Color(0.3, 0.31, 0.36)
 	var white := Color(0.96, 0.96, 0.94)
 	for i in range(-HALF - 1, HALF + 1):
 		var at := street_at(i)
@@ -105,10 +112,11 @@ func _ground(b: Batch) -> void:
 	for bx in range(-HALF, HALF + 1):
 		for bz in range(-HALF, HALF + 1):
 			var c := Vector3(bx * CELL, 0, bz * CELL)
-			b.tex = "ph_gsand"
 			b.box(Vector3(BLOCK, 0.14, BLOCK), c + Vector3(0, 0.07, 0), Color(0.78, 0.77, 0.74))
-			b.box(Vector3(BLOCK + 0.5, 0.12, BLOCK + 0.5), c + Vector3(0, 0.06, 0), Color(0.5, 0.5, 0.49))
-			b.box(Vector3(BLOCK - 7.0, 0.04, BLOCK - 7.0), c + Vector3(0, 0.16, 0), Color(0.5, 0.78, 0.28))
+			b.box(Vector3(BLOCK + 0.5, 0.1, BLOCK + 0.5), c + Vector3(0, 0.05, 0), Color(0.6, 0.6, 0.6))
+			b.tex = ""
+			b.box(Vector3(BLOCK - 7.0, 0.04, BLOCK - 7.0), c + Vector3(0, 0.16, 0), Color(0.5, 0.74, 0.3))
+			b.tex = ""
 	b.tex = ""
 
 
@@ -254,7 +262,7 @@ func _lamps(_detail: Batch) -> void:
 func _depot(centre: Vector3, walls: Batch, roofs: Batch, detail: Batch) -> void:
 	# a yard with a long garage on the north side; the van parks in front of it
 	walls.tex = "asphalt"
-	walls.box(Vector3(BLOCK - 6.0, 0.04, BLOCK - 6.0), centre + Vector3(0, 0.16, 0), Color(0.55, 0.55, 0.57))
+	walls.box(Vector3(BLOCK - 6.0, 0.04, BLOCK - 6.0), centre + Vector3(0, 0.2, 0), Color(0.55, 0.55, 0.57))
 	walls.tex = "plaster"
 	var gz := centre.z - 18.0
 	walls.box(Vector3(34, 6.0, 14), Vector3(centre.x, 3.2, gz), Color(0.9, 0.9, 0.86))
@@ -286,7 +294,7 @@ func _depot(centre: Vector3, walls: Batch, roofs: Batch, detail: Batch) -> void:
 
 func _hardware(centre: Vector3, walls: Batch, roofs: Batch, detail: Batch) -> void:
 	walls.tex = "asphalt"
-	walls.box(Vector3(BLOCK - 6.0, 0.04, BLOCK - 6.0), centre + Vector3(0, 0.16, 0), Color(0.62, 0.62, 0.6))
+	walls.box(Vector3(BLOCK - 6.0, 0.04, BLOCK - 6.0), centre + Vector3(0, 0.2, 0), Color(0.62, 0.62, 0.6))
 	walls.tex = "plaster"
 	var shop_z := centre.z - 10.0
 	walls.box(Vector3(36, 7.0, 18), Vector3(centre.x, 3.7, shop_z), Color(0.9, 0.55, 0.15))

@@ -28,6 +28,26 @@ func setup(g: Game) -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	# a soft vignette and a warm-highlight / cool-shadow grade over the whole picture, as in polished low-poly games
+	var grade := ColorRect.new()
+	grade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code = """shader_type canvas_item;
+uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
+void fragment() {
+	vec3 c = texture(screen, SCREEN_UV).rgb;
+	float l = dot(c, vec3(0.299, 0.587, 0.114));
+	c += vec3(0.03, 0.012, -0.03) * smoothstep(0.5, 1.0, l);
+	c += vec3(-0.015, 0.0, 0.03) * (1.0 - smoothstep(0.0, 0.45, l));
+	vec2 d = SCREEN_UV - 0.5;
+	c *= 1.0 - smoothstep(0.35, 0.85, length(d * vec2(1.1, 1.0))) * 0.35;
+	COLOR = vec4(c, 1.0);
+}"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	grade.material = mat
+	root.add_child(grade)
 	# top left: the numbers
 	var top := VBoxContainer.new()
 	top.position = Vector2(24, 18)

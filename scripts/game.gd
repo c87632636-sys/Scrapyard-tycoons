@@ -136,7 +136,11 @@ func _environment() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.0
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 0.96
+	environment.adjustment_saturation = 1.1
+	environment.adjustment_contrast = 1.06
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.3
+	environment.glow_bloom = 0.05
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.74, 0.72, 0.7)
 	environment.fog_density = 0.0016
@@ -147,7 +151,7 @@ func _environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, 40, 0)
 	sun.light_color = Color(1.0, 0.95, 0.86)
-	sun.light_energy = 0.95
+	sun.light_energy = 1.15
 	sun.shadow_enabled = Profile.settings.get("shadows", true)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 110.0
@@ -585,7 +589,7 @@ func _camera(delta: float) -> void:
 	sun.rotation_degrees = Vector3(lerpf(-18.0, -150.0, day) if false else -(18.0 + sin(day * PI) * 52.0), 40.0 + day * 60.0, 0)
 	var warm := 1.0 - sin(day * PI)
 	sun.light_color = Color(1.0, 0.95 - warm * 0.2, 0.88 - warm * 0.4)
-	sun.light_energy = 0.8 + (1.0 - warm) * 0.25
+	sun.light_energy = 1.0 + (1.0 - warm) * 0.25
 	environment.fog_light_color = Color(0.74, 0.72, 0.7).lerp(Color(0.85, 0.6, 0.45), warm * 0.8)
 	environment.ambient_light_energy = 0.9 - warm * 0.25
 	if me_avatar().seat >= 0 and int(van.driver) == me:

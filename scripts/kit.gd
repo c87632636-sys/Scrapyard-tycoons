@@ -51,7 +51,7 @@ static func _collect(node: Node, xf: Transform3D, out: Array) -> void:
 
 static var _suburban := false
 static var _graded := {}      # texture/material ids already toned down
-const SATURATION := 0.85
+const SATURATION := 1.05
 
 
 ## Tones the packs' candy palette towards natural colours: less saturation, a touch darker, matte surfaces.
@@ -77,14 +77,14 @@ static func _grade(mesh: Mesh) -> void:
 						var c := img.get_pixel(x, y)
 						var l := c.get_luminance()
 						c = Color(lerpf(l, c.r, SATURATION), lerpf(l, c.g, SATURATION), lerpf(l, c.b, SATURATION), c.a)
-						img.set_pixel(x, y, c.darkened(0.3))
+						img.set_pixel(x, y, c.darkened(0.1))
 				copy.albedo_texture = ImageTexture.create_from_image(img)
 		else:
 			var c := copy.albedo_color
 			if _suburban:
 				c = _real_house_colour(c)
 			var l := c.get_luminance()
-			copy.albedo_color = Color(lerpf(l, c.r, SATURATION), lerpf(l, c.g, SATURATION), lerpf(l, c.b, SATURATION), c.a).darkened(0.3)
+			copy.albedo_color = Color(lerpf(l, c.r, SATURATION), lerpf(l, c.g, SATURATION), lerpf(l, c.b, SATURATION), c.a).darkened(0.1)
 		_graded[copy.get_instance_id()] = true
 		mesh.surface_set_material(i, copy)
 
