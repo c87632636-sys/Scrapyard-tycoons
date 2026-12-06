@@ -19,7 +19,7 @@ const ACCESSORIES := ["None", "Moustache", "Beard", "Glasses", "Shades"]
 const FACES := ["Happy", "Grin", "Whoa", "Meh", "Tongue", "Grumpy", "Derp", "Wink"]
 
 # row key, menu name, how many choices
-const ROWS := [["body", "Colour", 12], ["face", "Face", 8], ["overall", "Outfit", 6], ["hat", "Hat", 7], ["acc", "Extras", 5], ["kind", "Type", 2]]
+const ROWS := [["body", "Colour", 12], ["face", "Face", 8], ["overall", "Outfit", 6], ["hat", "Hat", 7], ["acc", "Extras", 5], ["kind", "Type", 3]]
 
 var look := {"body": 5, "face": 0, "overall": 0, "hat": 0, "acc": 0, "kind": 0}
 var carrying := false
@@ -46,7 +46,7 @@ var _t := 0.0
 static func choice_name(key: String, index: int) -> String:
 	match key:
 		"kind":
-			return ["Person", "Bear"][index]
+			return ["Person", "Bear", "Robot"][index]
 		"face":
 			return FACES[index]
 		"overall":
@@ -148,11 +148,62 @@ func build(new_look: Dictionary) -> void:
 	# legs
 	_leg_l = _limb(_hips, Vector3(-0.2, 0.0, 0), pants, 0.19, 0.62, false)
 	_leg_r = _limb(_hips, Vector3(0.2, 0.0, 0), pants, 0.19, 0.62, false)
+	if int(look.kind) == 2:
+		_build_robot(skin)
 	_mode = ""
 	_phase = 0.0
 	_last_yaw = rotation.y
 	_lean = Vector2.ZERO
 	_lean_v = Vector2.ZERO
+
+
+## The screen-faced robot from assets/robot: its own head and body, with long floppy arms and big gloves in place of its stubby ones.
+func _build_robot(skin: Color) -> void:
+	for child in _visual.get_children():
+		child.free()
+	_hips = Node3D.new()
+	_hips.position = Vector3(0, 0.7, 0)
+	_visual.add_child(_hips)
+	_torso = Node3D.new()
+	_hips.add_child(_torso)
+	_head = Node3D.new()
+	_head.position = Vector3(0, 1.0, 0)
+	_torso.add_child(_head)
+	var holder := Node3D.new()
+	var k := 0.6
+	holder.scale = Vector3.ONE * k
+	holder.position = Vector3(0, -0.1 - 0.012 * k, 0)
+	_torso.add_child(holder)
+	var rb: Node3D = (load("res://assets/robot/robot.fbx") as PackedScene).instantiate()
+	holder.add_child(rb)
+	for gone: String in ["Cube_005", "Cube_006", "AnimationPlayer"]:
+		var node := rb.get_node_or_null(gone)
+		if node:
+			node.free()
+	var shell := Color(skin.r * 0.55 + 0.3, skin.g * 0.55 + 0.3, skin.b * 0.55 + 0.3)
+	for part: String in ["Cube", "Cube_004", "Cube/Cube_007"]:
+		var mi := rb.get_node_or_null(part) as MeshInstance3D
+		if mi and mi.mesh:
+			var m := mi.get_active_material(0)
+			var painted := (m.duplicate() if m else StandardMaterial3D.new()) as StandardMaterial3D
+			painted.albedo_color = shell
+			painted.roughness = 0.45
+			painted.metallic = 0.25
+			mi.set_surface_override_material(0, painted)
+	var head_node := rb.get_node_or_null("Cube")
+	if head_node:
+		head_node.reparent(_head, true)
+		(head_node as Node3D).scale *= 0.8
+		(head_node as Node3D).position.y -= 0.12
+	var steel := Color(0.62, 0.66, 0.72)
+	_arm_l = _limb(_torso, Vector3(-0.36, 0.55, 0), steel, 0.095, 1.0, true)
+	_arm_r = _limb(_torso, Vector3(0.36, 0.55, 0), steel, 0.095, 1.0, true)
+	for side: float in [-1.0, 1.0]:
+		_sphere(_torso, 0.13, steel.darkened(0.15), Vector3(side * 0.36, 0.55, 0))       # shoulder joints
+	_cylinder(_torso, 0.36, 0.36, 0.08, Color(0.4, 0.27, 0.16), Vector3(0, 0.05, 0))
+	_box(_torso, Vector3(0.18, 0.2, 0.1), Color(0.5, 0.35, 0.2), Vector3(0.3, -0.02, 0.2), Vector3(0, 0.6, 0))
+	_leg_l = _limb(_hips, Vector3(-0.17, 0.0, 0), steel.darkened(0.25), 0.13, 0.6, false)
+	_leg_r = _limb(_hips, Vector3(0.17, 0.0, 0), steel.darkened(0.25), 0.13, 0.6, false)
 
 
 ## A limb hangs from `pos` and ends in a hand or a boot.

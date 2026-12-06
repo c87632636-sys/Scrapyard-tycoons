@@ -29,3 +29,5 @@ Credits: Rocketbox Avatar Library (Microsoft, MIT); fonts under the SIL OFL.
 - Houses, trees, fences: Kenney City Kit (Suburban) - CC0.
 - Buildings, cars, street furniture, furniture and kitchen props: KayKit City Builder Bits, Furniture Bits, Restaurant Bits - CC0.
 - Fonts: SIL Open Font License.
+
+- Robot character model: supplied by the project owner (licence not stated; confirm before releasing).
