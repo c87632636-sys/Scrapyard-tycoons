@@ -143,8 +143,8 @@ func build(new_look: Dictionary) -> void:
 	_accessory(_head, int(look.acc), skin)
 	_hat(_head, int(look.hat), pants)
 	# arms: noodles that hang from the shoulders
-	_arm_l = _limb(_torso, Vector3(-0.4, 1.08, 0), skin if outfit.top == "" else torso_colour, 0.1, 1.0, true)
-	_arm_r = _limb(_torso, Vector3(0.4, 1.08, 0), skin if outfit.top == "" else torso_colour, 0.1, 1.0, true)
+	_arm_l = _soft_arm(_torso, Vector3(-0.36, 1.08, 0), skin if outfit.top == "" else torso_colour, skin, -1.0)
+	_arm_r = _soft_arm(_torso, Vector3(0.36, 1.08, 0), skin if outfit.top == "" else torso_colour, skin, 1.0)
 	# legs
 	_leg_l = _limb(_hips, Vector3(-0.2, 0.0, 0), pants, 0.19, 0.62, false)
 	_leg_r = _limb(_hips, Vector3(0.2, 0.0, 0), pants, 0.19, 0.62, false)
@@ -176,7 +176,7 @@ func _build_robot(skin: Color) -> void:
 	_torso.add_child(holder)
 	var rb: Node3D = (load("res://assets/robot/robot.fbx") as PackedScene).instantiate()
 	holder.add_child(rb)
-	for gone: String in ["Cube_005", "Cube_006", "AnimationPlayer"]:
+	for gone: String in ["AnimationPlayer"]:
 		var node := rb.get_node_or_null(gone)
 		if node:
 			node.free()
@@ -196,14 +196,55 @@ func _build_robot(skin: Color) -> void:
 		(head_node as Node3D).scale *= 0.8
 		(head_node as Node3D).position.y -= 0.12
 	var steel := Color(0.62, 0.66, 0.72)
-	_arm_l = _limb(_torso, Vector3(-0.36, 0.55, 0), steel, 0.095, 1.0, true)
-	_arm_r = _limb(_torso, Vector3(0.36, 0.55, 0), steel, 0.095, 1.0, true)
-	for side: float in [-1.0, 1.0]:
-		_sphere(_torso, 0.13, steel.darkened(0.15), Vector3(side * 0.36, 0.55, 0))       # shoulder joints
+	# the robot keeps its own stubby arms, hung from pivots so they still swing
+	var stubs: Array[Node3D] = []
+	for pair: Array in [["Cube_005", -1.0], ["Cube_006", 1.0]]:
+		var pivot := Node3D.new()
+		pivot.position = Vector3(float(pair[1]) * 0.32, 0.45, 0)
+		_torso.add_child(pivot)
+		var stub := rb.get_node_or_null(str(pair[0])) as Node3D
+		if stub:
+			stub.reparent(pivot, true)
+			var mi := stub as MeshInstance3D
+			if mi and mi.mesh:
+				var m := mi.get_active_material(0)
+				var painted := (m.duplicate() if m else StandardMaterial3D.new()) as StandardMaterial3D
+				painted.albedo_color = shell
+				painted.roughness = 0.45
+				painted.metallic = 0.25
+				mi.set_surface_override_material(0, painted)
+		stubs.append(pivot)
+	_arm_l = stubs[0]
+	_arm_r = stubs[1]
 	_cylinder(_torso, 0.36, 0.36, 0.08, Color(0.4, 0.27, 0.16), Vector3(0, 0.05, 0))
 	_box(_torso, Vector3(0.18, 0.2, 0.1), Color(0.5, 0.35, 0.2), Vector3(0.3, -0.02, 0.2), Vector3(0, 0.6, 0))
 	_leg_l = _limb(_hips, Vector3(-0.17, 0.0, 0), steel.darkened(0.25), 0.13, 0.6, false)
 	_leg_r = _limb(_hips, Vector3(0.17, 0.0, 0), steel.darkened(0.25), 0.13, 0.6, false)
+
+
+## A soft floppy arm: thick at the shoulder, tapering to the wrist, with a slight bend at the elbow and a hand with a thumb and fingers.
+func _soft_arm(parent: Node3D, pos: Vector3, upper: Color, skin: Color, side: float) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = pos
+	parent.add_child(pivot)
+	_sphere(pivot, 0.16, upper, Vector3(0, 0, 0))                                            # the shoulder blends into the body
+	_capsule(pivot, 0.14, 0.62, upper, Vector3(0, -0.28, 0))                                # upper arm
+	var elbow := Node3D.new()
+	elbow.position = Vector3(0, -0.52, 0)
+	elbow.rotation = Vector3(-0.18, 0, side * 0.06)
+	pivot.add_child(elbow)
+	_sphere(elbow, 0.125, upper, Vector3.ZERO)
+	_capsule(elbow, 0.1, 0.56, skin, Vector3(0, -0.26, 0))                                  # forearm, narrower
+	var hand := Node3D.new()
+	hand.position = Vector3(0, -0.56, 0)
+	elbow.add_child(hand)
+	var palm := _sphere(hand, 0.12, skin, Vector3(0, -0.07, 0))
+	palm.scale = Vector3(1.0, 1.1, 0.75)
+	for i in 4:
+		var finger := _capsule(hand, 0.032, 0.17, skin, Vector3((i - 1.5) * 0.058, -0.2 - (0.01 if i in [1, 2] else 0.0), 0.0), Vector3(-0.2, 0, 0))
+		finger.scale = Vector3.ONE
+	_capsule(hand, 0.034, 0.15, skin, Vector3(-side * 0.13, -0.1, 0.03), Vector3(0, 0, side * 0.9))     # thumb
+	return pivot
 
 
 ## A limb hangs from `pos` and ends in a hand or a boot.
