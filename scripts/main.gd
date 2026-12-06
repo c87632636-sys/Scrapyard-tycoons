@@ -84,16 +84,16 @@ func _build_stage() -> void:
 	hero.rotation.y = -0.2
 	_stage_cam = Camera3D.new()
 	_stage_cam.fov = 38
-	_stage_cam.position = Vector3(-0.4, 1.5, 6.2)
+	_stage_cam.position = Vector3(-0.2, 1.6, 9.8)
 	_stage.add_child(_stage_cam)
-	_stage_cam.look_at(Vector3(1.4, 1.2, 0), Vector3.UP)
+	_stage_cam.look_at(Vector3(0.9, 1.1, 0), Vector3.UP)
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	if _stage and _stage.visible and _stage_cam:
 		_stage_cam.position.x = -0.4 + sin(_t * 0.25) * 0.8
-		_stage_cam.look_at(Vector3(1.4, 1.2, 0), Vector3.UP)
+		_stage_cam.look_at(Vector3(0.9, 1.1, 0), Vector3.UP)
 
 
 # ------------------------------------------------------------------ menu
@@ -105,6 +105,11 @@ func _show_menu() -> void:
 	add_child(_menu)
 	_stage.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.06, 0.09, 0.62)
+	shade.position = Vector2.ZERO
+	shade.size = Vector2(740, 2000)
+	_menu.add_child(shade)
 	var box := VBoxContainer.new()
 	box.position = Vector2(80, 90)
 	box.add_theme_constant_override("separation", 6)

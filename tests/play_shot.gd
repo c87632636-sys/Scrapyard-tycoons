@@ -25,5 +25,5 @@ func _initialize() -> void:
 	print("PROMPT ", g.prompt())
 	g._enter_room(int(job.id))
 	await snap("room", 30)
-	print("ROOM spots ", (g.rooms[int(job.id)].spots as Array).size())
+	print("ROOM ", g.rooms.keys())
 	quit()

@@ -76,7 +76,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.fov = 62.0
 	camera.far = 900.0
-	camera.near = 0.25
+	camera.near = 0.08
 	camera.current = true
 	add_child(camera)
 	fx_root = Node3D.new()
@@ -249,7 +249,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var sens := 0.0028 * float(Profile.settings.get("sensitivity", 1.0))
 		cam_yaw -= event.relative.x * sens
-		cam_pitch = clampf(cam_pitch + event.relative.y * sens, -0.25, 1.1)
+		cam_pitch = clampf(cam_pitch + event.relative.y * sens, -1.4, 1.4)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			cam_dist = maxf(cam_dist - 0.6, 3.0)
@@ -336,8 +336,7 @@ func _walk(a: Avatar, delta: float) -> void:
 	a.pos.x = flat.x
 	a.pos.z = flat.y
 	a.speed = current.length()
-	if current.length() > 0.5:
-		a.yaw = lerp_angle(a.yaw, atan2(current.x, current.z), minf(delta * 12.0, 1.0))
+	a.yaw = cam_yaw
 	a.working = not _fixing.is_empty()
 	if a.working:
 		_walk_vel = Vector3.ZERO
@@ -516,7 +515,7 @@ func _animate_all(delta: float) -> void:
 			n.pose("")
 		n.position = a.pos
 		n.rotation.y = a.yaw
-		n.visible = a.room == mine.room
+		n.visible = a.room == mine.room and not (id == me and a.seat < 0)
 		n.carrying = not a.carry.is_empty()
 		n.animate(delta, a.speed if a.seat < 0 else 0.0)
 		_update_item(a)
@@ -524,7 +523,12 @@ func _animate_all(delta: float) -> void:
 
 
 func _update_item(a: Avatar) -> void:
-	var holder := a.node.get_node_or_null("item") as Node3D
+	var first := a == me_avatar() and a.seat < 0
+	var host: Node3D = camera if first else a.node
+	var holder := host.get_node_or_null("item") as Node3D
+	var other := (a.node if first else camera).get_node_or_null("item") as Node3D
+	if other and a == me_avatar():
+		other.visible = false
 	if a.carry.is_empty():
 		if holder:
 			holder.visible = false
@@ -533,7 +537,7 @@ func _update_item(a: Avatar) -> void:
 	if holder == null:
 		holder = Node3D.new()
 		holder.name = "item"
-		a.node.add_child(holder)
+		host.add_child(holder)
 		holder.set_meta("kind", "")
 	if holder.get_meta("kind") != want:
 		for child in holder.get_children():
@@ -546,8 +550,14 @@ func _update_item(a: Avatar) -> void:
 			LP.box(holder, Vector3(0.35, 0.35, 0.35), Color(0.8, 0.2, 0.2))
 			LP.prism(holder, 6, 0.1, 0.1, 0.3, Color(0.75, 0.77, 0.8), Vector3(0, 0.3, 0))
 	holder.visible = true
-	holder.position = Vector3(0, 1.0, 0.6) + Vector3.ZERO
-	holder.rotation.y = 0.0
+	if first:
+		holder.position = Vector3(0.3, -0.3, -0.75)
+		holder.rotation = Vector3(0.1, -0.5, 0)
+		holder.scale = Vector3.ONE * 0.5
+	else:
+		holder.position = Vector3(0, 1.0, 0.6)
+		holder.rotation = Vector3.ZERO
+		holder.scale = Vector3.ONE
 
 
 var _cam_pos := Vector3.ZERO
@@ -558,15 +568,9 @@ func _camera(delta: float) -> void:
 	var focus := a.pos + Vector3(0, 1.5, 0)
 	var dist := cam_dist
 	var pitch := cam_pitch
-	if a.room != 0:
-		# the room faces the street like the house did: look in from the front, free to swing a little either side
-		var base := PI + float((rooms.get(a.room, {}) as Dictionary).get("yaw", 0.0))
-		var diff := wrapf(cam_yaw - base, -PI, PI)
-		if absf(diff) > 0.55:
-			cam_yaw = lerp_angle(cam_yaw, base + signf(diff) * 0.55, minf(delta * 4.0, 1.0))
-		pitch = 0.75
-		dist = 8.5
-		focus = a.pos + Vector3(0, 0.6, -0.5)
+	var fps := a.seat < 0
+	if fps:
+		focus = a.pos
 	elif a.seat >= 0:
 		focus = (van.pos as Vector3) + Vector3(0, 1.8, 0)
 		dist = cam_dist + 5.0
@@ -574,6 +578,13 @@ func _camera(delta: float) -> void:
 			cam_yaw = lerp_angle(cam_yaw, float(van.yaw) + (PI if van.speed < -1.0 else 0.0), minf(delta * 2.2, 1.0))
 		pitch = clampf(cam_pitch, 0.1, 0.9)
 	var look := Vector3(sin(cam_yaw) * cos(pitch), -sin(pitch), cos(cam_yaw) * cos(pitch))
+	if fps:
+		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 * clampf(a.speed / 5.0, 0.0, 1.0)
+		camera.global_position = a.pos + Vector3(0, 1.62 + bob, 0)
+		camera.look_at(camera.global_position + look, Vector3.UP)
+		_cam_pos = camera.global_position
+		_sun_and_sound()
+		return
 	var wanted := focus - look * dist
 	if a.room == 0:
 		# stop the camera inside a building by pulling it in along the line
@@ -589,6 +600,10 @@ func _camera(delta: float) -> void:
 	_cam_pos = _cam_pos.lerp(wanted, minf(delta * 14.0, 1.0)) if _cam_pos.distance_to(wanted) < 30.0 else wanted
 	camera.global_position = _cam_pos
 	camera.look_at(focus, Vector3.UP)
+	_sun_and_sound()
+
+
+func _sun_and_sound() -> void:
 	# the sun follows the working day: golden morning, white noon, orange evening
 	var day := biz.daylight()
 	sun.rotation_degrees = Vector3(lerpf(-18.0, -150.0, day) if false else -(18.0 + sin(day * PI) * 52.0), 40.0 + day * 60.0, 0)
@@ -1120,6 +1135,9 @@ func _process(delta: float) -> void:
 		gem.position.y = 4.6 + sin(t * 2.0 + id) * 0.25
 		var s := 1.0 + (0.5 if id == waypoint else 0.0)
 		root.scale = Vector3(s, 1.0, s)
+		# up close (and indoors) the glow only gets in the way
+		var mine := me_avatar()
+		root.visible = mine.room == 0 and Vector2(mine.pos.x - root.global_position.x, mine.pos.z - root.global_position.z).length() > 14.0
 	if is_host():
 		_clock_news -= delta
 
