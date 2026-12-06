@@ -108,7 +108,8 @@ static func bounds(path: String) -> AABB:
 
 
 ## Puts a model down. `at` is where the middle of its footprint (and its base) goes.
-func put(path: String, at: Vector3, yaw := 0.0, scale_ := 1.0, centred := true) -> void:
+## Returns the index of the instance, so it can be hidden and shown again with `set_shown`.
+func put(path: String, at: Vector3, yaw := 0.0, scale_ := 1.0, centred := true) -> int:
 	_load(path)
 	var box: AABB = _bounds.get(path, AABB())
 	var shift := Vector3.ZERO
@@ -118,11 +119,16 @@ func put(path: String, at: Vector3, yaw := 0.0, scale_ := 1.0, centred := true) 
 	if not _items.has(path):
 		_items[path] = []
 	(_items[path] as Array).append(xf)
+	return (_items[path] as Array).size() - 1
+
+
+var _live := {}      # path -> Array of {multi, local, xfs}
 
 
 func commit(parent: Node3D, shadows := true) -> void:
 	for path: String in _items:
 		var transforms: Array = _items[path]
+		_live[path] = []
 		for part: Dictionary in _load(path):
 			var multi := MultiMesh.new()
 			multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -130,12 +136,25 @@ func commit(parent: Node3D, shadows := true) -> void:
 			multi.instance_count = transforms.size()
 			for i in transforms.size():
 				multi.set_instance_transform(i, (transforms[i] as Transform3D) * (part.local as Transform3D))
+			(_live[path] as Array).append({"multi": multi, "local": part.local, "xfs": transforms.duplicate()})
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = multi
 			if not shadows:
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			parent.add_child(node)
 	_items.clear()
+
+
+## Hides or shows one placed model (a house a plumber is standing inside, say).
+func set_shown(path: String, index: int, shown: bool) -> void:
+	for part: Dictionary in _live.get(path, []):
+		var multi: MultiMesh = part.multi
+		if index >= multi.instance_count:
+			continue
+		if shown:
+			multi.set_instance_transform(index, ((part.xfs as Array)[index] as Transform3D) * (part.local as Transform3D))
+		else:
+			multi.set_instance_transform(index, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001), Vector3(0, -50, 0)))
 
 
 ## One model as an ordinary node (for things that move or get removed: traffic, furniture in a room).

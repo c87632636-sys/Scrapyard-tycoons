@@ -300,6 +300,7 @@ func _physics_process(delta: float) -> void:
 	_animate_all(delta)
 	_camera(delta)
 	_net_send(delta)
+	_auto_doors()
 	_update_prompt()
 
 
@@ -318,7 +319,7 @@ func _walk(a: Avatar, delta: float) -> void:
 	var current := Vector3(_walk_vel.x, 0, _walk_vel.z)
 	current = current.lerp(want, minf(delta * (11.0 if want != Vector3.ZERO else 14.0), 1.0))
 	_walk_vel = Vector3(current.x, _walk_vel.y, current.z)
-	var floor_y := ground_y(a.pos) if a.room == 0 else 0.1
+	var floor_y := ground_y(a.pos) if a.room == 0 else Interior.FLOOR
 	if a.pos.y <= floor_y + 0.02 and Input.is_key_pressed(KEY_SPACE) and not input_locked:
 		_walk_vel.y = 5.6
 	_walk_vel.y -= 16.0 * delta
@@ -558,7 +559,11 @@ func _camera(delta: float) -> void:
 	var dist := cam_dist
 	var pitch := cam_pitch
 	if a.room != 0:
-		cam_yaw = PI + clampf(wrapf(cam_yaw - PI, -PI, PI), -0.55, 0.55)
+		# the room faces the street like the house did: look in from the front, free to swing a little either side
+		var base := PI + float((rooms.get(a.room, {}) as Dictionary).get("yaw", 0.0))
+		var diff := wrapf(cam_yaw - base, -PI, PI)
+		if absf(diff) > 0.55:
+			cam_yaw = lerp_angle(cam_yaw, base + signf(diff) * 0.55, minf(delta * 4.0, 1.0))
 		pitch = 0.75
 		dist = 8.5
 		focus = a.pos + Vector3(0, 0.6, -0.5)
@@ -635,13 +640,6 @@ func _update_prompt() -> void:
 	if d_van < van_half().y + 2.2 and d_van < best and d_rear >= 2.4:
 		_prompt = {"text": "Get in the van", "enabled": true, "call": _enter_van}
 		best = d_van
-	for job: Dictionary in biz.jobs:
-		var addr: Dictionary = city.addresses[int(job.address)]
-		var door: Vector3 = addr.door
-		var d := Vector2(a.pos.x - door.x, a.pos.z - door.z).length()
-		if d < 2.6 and d < best:
-			_prompt = {"text": "Knock on the door  (%s, %s)" % [biz.customer_name(job), addr.name], "enabled": true, "call": _enter_room.bind(int(job.id))}
-			best = d
 	var shop := city.shop_door
 	var d_shop := Vector2(a.pos.x - shop.x, a.pos.z - shop.z).length()
 	if d_shop < 4.0 and d_shop < best:
@@ -700,14 +698,8 @@ func _room_prompt(a: Avatar) -> void:
 	var info: Dictionary = rooms.get(a.room, {})
 	var job := biz.job_by_id(a.room)
 	if info.is_empty() or job.is_empty():
-		_prompt = {"text": "Go back outside", "enabled": true, "call": _exit_room}
 		return
 	var best := 1e9
-	var exit_at: Vector3 = info.exit
-	var d_exit := Vector2(a.pos.x - exit_at.x, a.pos.z - exit_at.z).length()
-	if d_exit < 1.8:
-		_prompt = {"text": "Go back outside", "enabled": true, "call": _exit_room}
-		best = d_exit
 	var valve_at: Vector3 = info.valve
 	var d_valve := Vector2(a.pos.x - valve_at.x, a.pos.z - valve_at.z).length()
 	if d_valve < 2.0 and d_valve < best:
@@ -743,20 +735,54 @@ func _room_prompt(a: Avatar) -> void:
 
 # ------------------------------------------------------------------ going into a house
 
+var _door_armed := true      # walking up to a customer's door opens it; after leaving you must step away before it opens again
+
+
+## You just walk in: the door is an open doorway, the house is cut away as you step over the threshold, and
+## nothing moves you. Walking back out past the front wall puts the house back.
+func _auto_doors() -> void:
+	var a := me_avatar()
+	if a.seat >= 0 or input_locked:
+		return
+	if a.room != 0:
+		var info: Dictionary = rooms.get(a.room, {})
+		if info.is_empty():
+			return
+		var local := (a.pos - (info.origin as Vector3)).rotated(Vector3.UP, -float(info.yaw))
+		if local.z > Interior.D * 0.5 + 3.0:
+			_exit_room()
+		return
+	var away := true
+	for job: Dictionary in biz.jobs:
+		var addr: Dictionary = city.addresses[int(job.address)]
+		var face: Vector3 = addr.face
+		var off: Vector3 = a.pos - (addr.door as Vector3)
+		var fwd := off.dot(face)                    # beyond the door point, away from the house
+		var side := absf(off.dot(Vector3(face.z, 0, -face.x)))
+		if side < 6.0 and fwd > -4.0 and fwd < 2.0:
+			away = false
+		if _door_armed and side < 2.5 and fwd < -0.6 and fwd > -3.0:
+			_enter_room(int(job.id))
+			return
+	if away:
+		_door_armed = true
+
+
 func _enter_room(job_id: int) -> void:
 	var job := biz.job_by_id(job_id)
 	if job.is_empty():
 		return
 	var a := me_avatar()
+	var addr: Dictionary = city.addresses[int(job.address)]
 	if not rooms.has(job_id):
-		rooms[job_id] = Interior.build(self, job, city.solids, int(city.seed_))
+		# the room stands where the house stands, front to the street; the house model is hidden while you are inside
+		var face: Vector3 = addr.face
+		var centre := (addr.at as Vector3) + face * (float(addr.d) * 0.5 - Interior.D * 0.5) + Vector3(0, 0.35, 0)
+		rooms[job_id] = Interior.build(self, job, city.solids, int(city.seed_), centre, float(addr.turn))
+	city.set_house_open(int(job.address), true)
 	var info: Dictionary = rooms[job_id]
+	info["address"] = int(job.address)
 	a.room = job_id
-	a.pos = info.spawn
-	a.yaw = PI
-	cam_yaw = PI
-	_walk_vel = Vector3.ZERO
-	_cam_pos = Vector3(a.pos.x, 8.0, a.pos.z + 8.0)
 	Interior.refresh(info, job, Time.get_ticks_msec() * 0.001)
 	ask("enter", {"job": job_id})
 	sfx.play("pickup", 0.5, 0.7)
@@ -767,24 +793,15 @@ func _exit_room() -> void:
 	var id := a.room
 	if id == 0:
 		return
-	var job := biz.job_by_id(id)
 	a.room = 0
-	_walk_vel = Vector3.ZERO
-	if not job.is_empty():
-		var addr: Dictionary = city.addresses[int(job.address)]
-		a.pos = (addr.door as Vector3) + (addr.face as Vector3) * 1.2
-		a.yaw = atan2(float(addr.face.x), float(addr.face.z))
-	else:
-		a.pos = city.depot + Vector3(0, 0, 8)
-	a.pos.y = ground_y(a.pos)
-	cam_yaw = a.yaw + PI
-	_cam_pos = a.pos + Vector3(0, 4.0, 6.0)
+	_door_armed = false
 	_drop_room(id)
 	ask("leave", {"job": id})
 
 
 func _drop_room(id: int) -> void:
 	if rooms.has(id):
+		city.set_house_open(int(rooms[id].address), false)
 		(rooms[id].root as Node3D).queue_free()
 		city.solids.remove_group(Interior.group_for(id))
 		rooms.erase(id)

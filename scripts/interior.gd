@@ -16,6 +16,29 @@ const POOLS := {
 }
 const FALLBACK := {"sink": ["pipe", "toilet"], "toilet": ["sink", "pipe"], "pipe": ["sink", "toilet"], "boiler": ["pipe", "sink"]}
 const VALVE := Vector2(8.2, 5.2)
+const FLOOR := 0.45      # height of the floor above the street, so the room sits on the lot
+
+
+## Collision boxes are written in room coordinates; this turns them into world boxes for the house's spot in the street.
+class Frame extends Solids:
+	var target: Solids
+	var centre: Vector3
+	var yaw: float
+
+	func _init(t: Solids, c: Vector3, y: float) -> void:
+		target = t
+		centre = c
+		yaw = y
+
+	func world(local: Vector3) -> Vector3:
+		return centre + local.rotated(Vector3.UP, yaw)
+
+	func add(rect: Rect2, group := "") -> int:
+		var w := world(Vector3(rect.get_center().x, 0, rect.get_center().y))
+		var size := rect.size
+		if absf(sin(yaw)) > 0.5:
+			size = Vector2(size.y, size.x)
+		return target.add(Rect2(Vector2(w.x, w.z) - size * 0.5, size), group)
 
 
 static func origin_for(job_id: int) -> Vector3:
@@ -27,14 +50,17 @@ static func group_for(job_id: int) -> String:
 
 
 ## Builds the room for `job`; returns {root, origin, spawn, exit, valve, spots, label_nodes, drips, puddle}.
-static func build(parent: Node3D, job: Dictionary, solids: Solids, palette_seed := 0) -> Dictionary:
-	var origin := origin_for(int(job.id))
+## `centre` and `yaw` place the room on the ground where the house stands, with the room's front (+z) facing the street.
+static func build(parent: Node3D, job: Dictionary, city_solids: Solids, palette_seed := 0, centre := Vector3.ZERO, yaw := 0.0) -> Dictionary:
+	var origin := Vector3.ZERO                       # everything below is in the room's own coordinates
+	var solids := Frame.new(city_solids, centre, yaw)
 	var group := group_for(int(job.id))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(job.id) * 77 + palette_seed
 	var root := Node3D.new()
 	root.name = group
-	root.position = origin
+	root.position = centre
+	root.rotation.y = yaw
 	parent.add_child(root)
 	var batch := Batch.new()
 	var wall_colour: Color = [Color(0.93, 0.88, 0.76), Color(0.75, 0.85, 0.9), Color(0.9, 0.78, 0.8), Color(0.8, 0.9, 0.78)][rng.randi() % 4]
@@ -102,7 +128,7 @@ static func build(parent: Node3D, job: Dictionary, solids: Solids, palette_seed 
 		root.add_child(node)
 		var visual := _fault_visual(node, fault, spot_kind, facing)
 		visuals.append(visual)
-		spots.append({"pos": origin + stand, "kind": spot_kind, "node": node})
+		spots.append({"pos": solids.world(stand), "kind": spot_kind, "node": node})
 	fixture_batch.commit(root, false)
 	# the main valve by the door
 	var valve_node := Node3D.new()
@@ -123,15 +149,8 @@ static func build(parent: Node3D, job: Dictionary, solids: Solids, palette_seed 
 	var puddle := LP.prism(root, 10, 1.0, 1.0, 0.04, Color(0.35, 0.65, 0.95, 0.65), Vector3(0.0, 0.17, -2.0))
 	puddle.scale = Vector3(0.01, 1, 0.01)
 	puddle.name = "puddle"
-	var exit := Label3D.new()
-	exit.text = "OUTSIDE"
-	exit.pixel_size = 0.014
-	exit.position = Vector3(0, 0.15, D * 0.5 - 1.2)
-	exit.rotation_degrees.x = -90
-	exit.modulate = Color(1, 1, 1, 0.8)
-	root.add_child(exit)
-	return {"root": root, "origin": origin, "spawn": origin + Vector3(0, 0, D * 0.5 - 2.2), "exit": origin + Vector3(0, 0, D * 0.5 - 0.6),
-			"valve": origin + Vector3(VALVE.x - 1.4, 0, VALVE.y), "valve_node": valve_node, "spots": spots, "visuals": visuals,
+	return {"root": root, "origin": centre, "yaw": yaw, "spawn": solids.world(Vector3(0, 0, D * 0.5 - 2.2)), "exit": solids.world(Vector3(0, 0, D * 0.5 + 0.9)),
+			"valve": solids.world(Vector3(VALVE.x - 1.4, 0, VALVE.y)), "valve_node": valve_node, "spots": spots, "visuals": visuals,
 			"puddle": puddle, "group": group}
 
 

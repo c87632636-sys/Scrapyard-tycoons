@@ -263,10 +263,6 @@ func _draw_map() -> void:
 	var rect := Rect2(Vector2.ZERO, size_)
 	_map.draw_style_box(glass(1.0, 18), rect)
 	var inner := rect.grow(-3.0)
-	var inside_room: bool = game.me_avatar().room != 0
-	if inside_room:
-		_map.draw_string(ThemeDB.fallback_font, Vector2(14, size_.y * 0.5), "INDOORS", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.7, 0.7, 0.75))
-		return
 	var me_pos := game.me_avatar().pos
 	var driving: bool = game.me_avatar().seat >= 0
 	var focus := Vector2(game.van.pos.x, game.van.pos.z) if driving else Vector2(me_pos.x, me_pos.z)

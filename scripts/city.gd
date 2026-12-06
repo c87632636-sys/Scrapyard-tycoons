@@ -177,7 +177,7 @@ func _building(kind: String, at: Vector3, face: Vector3, _lot: float, _walls: Ba
 	var d := box.size.z * scale_
 	var turn := atan2(face.x, face.z)       # the yaw that points the model's +z (its front) at `face`
 	var local := func(p: Vector3) -> Vector3: return at + Vector3(p.x, 0, p.z).rotated(Vector3.UP, turn) + Vector3(0, p.y, 0)
-	kit.put(path, Vector3(at.x, 0.17, at.z), turn, scale_)
+	var kit_index := kit.put(path, Vector3(at.x, 0.17, at.z), turn, scale_)
 	# a path from the door to the pavement, and a bush or two
 	detail.box(Vector3(2.2, 0.05, 7.0), local.call(Vector3(0, 0.19, d * 0.5 + 3.5)), Color(0.86, 0.84, 0.8), turn)
 	if kind == "house":
@@ -189,7 +189,8 @@ func _building(kind: String, at: Vector3, face: Vector3, _lot: float, _walls: Ba
 		kit.put(Kit.CITY % "bush", local.call(Vector3(-w * 0.5 - 1.0, 0.17, d * 0.5)), 0.0, 3.0)
 	var rect_centre := Vector2(at.x, at.z)
 	var size := Vector2(w, d) if absf(face.z) > 0.5 else Vector2(d, w)
-	_add_box(Rect2(rect_centre - size * 0.5, size))
+	var footprint := Rect2(rect_centre - size * 0.5, size)
+	solids.add(footprint, "bld%d" % addresses.size())
 	var door := local.call(Vector3(0, 0, d * 0.5 + 2.2)) as Vector3
 	var number := 2 * (1 + int((absf(at.x) + absf(at.z)) / 10.0) % 90) + (0 if face.x + face.z > 0 else 1)
 	var street := ""
@@ -197,7 +198,8 @@ func _building(kind: String, at: Vector3, face: Vector3, _lot: float, _walls: Ba
 		street = "%d %s Street" % [number, STREETS[posmod(cell.x + HALF, STREETS.size())]]
 	else:
 		street = "%d %s Avenue" % [number, AVENUES[posmod(cell.y + HALF, AVENUES.size())]]
-	addresses.append({"id": addresses.size(), "name": street, "door": door, "face": face, "kind": kind, "block": cell})
+	addresses.append({"id": addresses.size(), "name": street, "door": door, "face": face, "kind": kind, "block": cell,
+			"at": at, "turn": turn, "w": w, "d": d, "kit_path": path, "kit_index": kit_index, "footprint": footprint, "group": "bld%d" % addresses.size()})
 
 
 func _park(centre: Vector3, detail: Batch) -> void:
@@ -324,6 +326,16 @@ func _scenery(detail: Batch) -> void:
 
 
 # ------------------------------------------------------------------ the solid things
+
+## A house a plumber walks into: the model is hidden and its solid box removed while they are inside.
+func set_house_open(address: int, open: bool) -> void:
+	var a: Dictionary = addresses[address]
+	kit.set_shown(a.kit_path, a.kit_index, not open)
+	if open:
+		solids.remove_group(a.group)
+	elif not solids._groups.has(a.group):
+		solids.add(a.footprint, a.group)
+
 
 func _add_box(rect: Rect2) -> void:
 	solids.add(rect, "city")
