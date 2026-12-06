@@ -11,14 +11,19 @@ const FAULTS := {
 	"clog": {"name": "Blocked drain", "base": 85, "tool": "plunger", "part": "", "valve": false, "where": "toilet", "size": 1.0},
 	"burst": {"name": "Burst pipe", "base": 240, "tool": "cutter", "part": "pipe", "valve": true, "where": "wall", "size": 1.3},
 	"boiler": {"name": "Dead boiler", "base": 300, "tool": "wrench", "part": "valve", "valve": false, "where": "boiler", "size": 1.4},
+	"tap": {"name": "Dripping tap", "base": 95, "tool": "wrench", "part": "washer", "valve": true, "where": "sink", "size": 0.8},
+	"radiator": {"name": "Cold radiator", "base": 120, "tool": "key", "part": "", "valve": false, "where": "pipe", "size": 1.0},
+	"paint": {"name": "Damp-stained wall", "base": 140, "tool": "roller", "part": "paint", "valve": false, "where": "wall", "size": 1.1},
 }
-const FAULT_ORDER := ["leak", "clog", "burst", "boiler"]
-const PART_NAMES := {"pipe": "Spare pipe", "valve": "Pressure valve", "": ""}
+const FAULT_ORDER := ["leak", "clog", "burst", "boiler", "tap", "radiator", "paint"]
+const PART_NAMES := {"pipe": "Spare pipe", "valve": "Pressure valve", "washer": "Tap washer", "paint": "Tin of paint", "": ""}
 
 const TOOLS := {
 	"wrench": {"name": "Wrench", "note": "A wider sweet spot when tightening", "cost": [700, 2000, 5200]},
 	"plunger": {"name": "Plunger", "note": "A wider sweet spot when plunging", "cost": [500, 1500, 4000]},
 	"cutter": {"name": "Pipe Cutter", "note": "A wider sweet spot when cutting", "cost": [900, 2400, 6000]},
+	"key": {"name": "Radiator Key", "note": "A wider sweet spot when bleeding radiators", "cost": [400, 1200, 3200]},
+	"roller": {"name": "Paint Roller", "note": "A wider sweet spot when painting", "cost": [450, 1300, 3400]},
 }
 const VAN_PARTS := {
 	"engine": {"name": "Engine", "note": "Faster van", "cost": [900, 2200, 5000]},
@@ -33,7 +38,7 @@ var day := 1
 var clock := 0.0                    # seconds into the working day
 var van_kind := "van"
 var owned_vans: Array = ["van"]
-var tools := {"wrench": 0, "plunger": 0, "cutter": 0}
+var tools := {"wrench": 0, "plunger": 0, "cutter": 0, "key": 0, "roller": 0}
 var van_parts := {"engine": 0, "tyres": 0, "shelves": 0}
 var jobs: Array = []                # open and active jobs
 var next_id := 1
@@ -85,13 +90,13 @@ func make_job(address_id: int, kind: String) -> Dictionary:
 			count = 2 + int(rng.randf() < 0.3 + lvl * 0.1)
 		_:
 			count = 2 + int(rng.randf() < 0.4 + lvl * 0.1) + int(lvl >= 3)
-	var pool: Array = ["leak", "clog"]
+	var pool: Array = ["leak", "clog", "tap", "paint", "radiator"]
 	if lvl >= 1:
 		pool.append("burst")
+		pool.append("leak")
+		pool.append("paint")
 	if lvl >= 2:
 		pool.append("boiler")
-	if lvl >= 1:
-		pool.append("leak")
 	var faults: Array = []
 	for i in count:
 		var type: String = pool[rng.randi() % pool.size()]

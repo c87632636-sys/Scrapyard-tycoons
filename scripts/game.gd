@@ -58,6 +58,9 @@ var _since_traffic := 0.0
 var _dirty := true
 var _prompt := {}
 var _honk := 0.0
+var fp: FPArms
+var _mouse_delta := Vector2.ZERO
+var _using := false
 var _bump := 0.0
 var _clock_news := 0.0
 var _steer_visual := 0.0
@@ -79,6 +82,8 @@ func _ready() -> void:
 	camera.near = 0.08
 	camera.current = true
 	add_child(camera)
+	fp = FPArms.new()
+	camera.add_child(fp)
 	fx_root = Node3D.new()
 	add_child(fx_root)
 
@@ -92,6 +97,7 @@ func begin(seed_: int, data: Dictionary, look: Dictionary, host := true) -> void
 	_make_van(biz.van_kind, city.depot + Vector3(0, 0, 0), PI)
 	me = multiplayer.get_unique_id() if online else 1
 	_add_avatar(me, look)
+	fp.setup(look)
 	var a: Avatar = avatars[me]
 	a.pos = city.depot + Vector3(-4.0, 0.0, 6.0)
 	a.yaw = PI
@@ -248,15 +254,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		var sens := 0.0028 * float(Profile.settings.get("sensitivity", 1.0))
+		_mouse_delta += event.relative
 		cam_yaw -= event.relative.x * sens
 		cam_pitch = clampf(cam_pitch + event.relative.y * sens, -1.4, 1.4)
 	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			_using = true
+			_interact()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			cam_dist = maxf(cam_dist - 0.6, 3.0)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			cam_dist = minf(cam_dist + 0.6, 12.0)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_E:
+			_using = true
 			_interact()
 		elif event.keycode == KEY_H and int(van.driver) == me:
 			_honk = 0.6
@@ -524,9 +535,9 @@ func _animate_all(delta: float) -> void:
 
 func _update_item(a: Avatar) -> void:
 	var first := a == me_avatar() and a.seat < 0
-	var host: Node3D = camera if first else a.node
+	var host: Node3D = fp.hand if first else a.node
 	var holder := host.get_node_or_null("item") as Node3D
-	var other := (a.node if first else camera).get_node_or_null("item") as Node3D
+	var other := (a.node if first else fp.hand).get_node_or_null("item") as Node3D
 	if other and a == me_avatar():
 		other.visible = false
 	if a.carry.is_empty():
@@ -547,13 +558,12 @@ func _update_item(a: Avatar) -> void:
 			LP.prism(holder, 8, 0.1, 0.1, 1.2, Color(0.85, 0.52, 0.28), Vector3.ZERO, Vector3(PI / 2, 0, 0))
 			LP.prism(holder, 8, 0.12, 0.12, 0.1, Color(0.8, 0.8, 0.85), Vector3(0, 0, 0.55), Vector3(PI / 2, 0, 0))
 		else:
-			LP.box(holder, Vector3(0.35, 0.35, 0.35), Color(0.8, 0.2, 0.2))
-			LP.prism(holder, 6, 0.1, 0.1, 0.3, Color(0.75, 0.77, 0.8), Vector3(0, 0.3, 0))
+			holder.add_child(Interior.make_item(want))
 	holder.visible = true
 	if first:
-		holder.position = Vector3(0.3, -0.3, -0.75)
-		holder.rotation = Vector3(0.1, -0.5, 0)
-		holder.scale = Vector3.ONE * 0.5
+		holder.position = Vector3(0, 0.02, -0.06)
+		holder.rotation = Vector3(0.0, 0.25, 0.0)
+		holder.scale = Vector3.ONE * 0.7
 	else:
 		holder.position = Vector3(0, 1.0, 0.6)
 		holder.rotation = Vector3.ZERO
@@ -578,10 +588,16 @@ func _camera(delta: float) -> void:
 			cam_yaw = lerp_angle(cam_yaw, float(van.yaw) + (PI if van.speed < -1.0 else 0.0), minf(delta * 2.2, 1.0))
 		pitch = clampf(cam_pitch, 0.1, 0.9)
 	var look := Vector3(sin(cam_yaw) * cos(pitch), -sin(pitch), cos(cam_yaw) * cos(pitch))
+	fp.visible = fps
 	if fps:
+		camera.fov = lerpf(camera.fov, 76.0, minf(delta * 6.0, 1.0))
 		var bob := sin(Time.get_ticks_msec() * 0.012) * 0.035 * clampf(a.speed / 5.0, 0.0, 1.0)
 		camera.global_position = a.pos + Vector3(0, 1.62 + bob, 0)
 		camera.look_at(camera.global_position + look, Vector3.UP)
+		camera.rotate_object_local(Vector3(0, 0, 1), sin(Time.get_ticks_msec() * 0.006) * 0.004 * clampf(a.speed / 5.0, 0.0, 1.0))
+		fp.animate(delta, _mouse_delta, a.speed, not _prompt.is_empty() and bool(_prompt.get("enabled", false)), _using, a.working or not _fixing.is_empty(), Time.get_ticks_msec() * 0.001)
+		_mouse_delta = Vector2.ZERO
+		_using = false
 		_cam_pos = camera.global_position
 		_sun_and_sound()
 		return
@@ -597,6 +613,7 @@ func _camera(delta: float) -> void:
 				wanted = focus - look * dist * minf(t + 0.0, 1.0)
 				break
 			wanted = focus - look * dist * (t - 0.1)
+	camera.fov = lerpf(camera.fov, 62.0, minf(delta * 6.0, 1.0))
 	_cam_pos = _cam_pos.lerp(wanted, minf(delta * 14.0, 1.0)) if _cam_pos.distance_to(wanted) < 30.0 else wanted
 	camera.global_position = _cam_pos
 	camera.look_at(focus, Vector3.UP)
@@ -690,6 +707,26 @@ func _part_needed() -> String:
 	return ""
 
 
+## Is `at` in front of you, roughly where the crosshair points?
+func _facing(a: Avatar, at: Vector3, min_dot: float) -> bool:
+	var to := Vector3(at.x - a.pos.x, 0, at.z - a.pos.z)
+	if to.length() < 0.9:
+		return true
+	var fwd := Vector3(sin(cam_yaw), 0, cos(cam_yaw))
+	return fwd.dot(to.normalized()) >= min_dot
+
+
+func _cupboard_take(c: Dictionary) -> void:
+	var items: Array = c.items
+	if items.is_empty():
+		return
+	me_avatar().carry.append(items.pop_front())
+	var nodes: Array = c.nodes
+	if not nodes.is_empty():
+		(nodes.pop_front() as Node3D).queue_free()
+	sfx.play("pickup", 0.7, 1.1)
+
+
 func _shelf_take(part: String) -> void:
 	me_avatar().carry.append(part)
 	sfx.play("pickup", 0.6)
@@ -721,11 +758,33 @@ func _room_prompt(a: Avatar) -> void:
 		_prompt = {"text": "Turn the main valve %s" % ("on" if job.valve else "off"), "enabled": true,
 				"call": func() -> void: ask("valve", {"job": a.room, "on": not job.valve})}
 		best = d_valve
+	for c: Dictionary in info.get("cupboards", []):
+		var w: Vector3 = c.world
+		var dc := Vector2(a.pos.x - w.x, a.pos.z - w.z).length()
+		if dc >= 2.0 or dc >= best or not _facing(a, w, 0.4):
+			continue
+		best = dc
+		var items: Array = c.items
+		var what := str(c.name).to_lower()
+		if bool(c.open) and not items.is_empty():
+			var part: String = items[0]
+			if a.carry.size() >= biz.carry_limit():
+				_prompt = {"text": "Your hands are full: put something back first", "enabled": false, "call": Callable()}
+			else:
+				_prompt = {"text": "Take the %s" % Biz.PART_NAMES.get(part, part).to_lower(), "enabled": true, "call": _cupboard_take.bind(c)}
+		elif bool(c.open):
+			_prompt = {"text": "Close the %s" % what, "enabled": true, "call": func() -> void:
+				Interior.set_open(c, false)
+				sfx.play("pickup", 0.4, 0.7)}
+		else:
+			_prompt = {"text": "Open the %s" % what, "enabled": true, "call": func() -> void:
+				Interior.set_open(c, true)
+				sfx.play("pickup", 0.5, 0.9)}
 	for i in (info.spots as Array).size():
 		var spot: Dictionary = info.spots[i]
 		var at: Vector3 = spot.pos
 		var d := Vector2(a.pos.x - at.x, a.pos.z - at.z).length()
-		if d >= 2.1 or d >= best:
+		if d >= 2.1 or d >= best or not _facing(a, (spot.node as Node3D).global_position, 0.3):
 			continue
 		var fault: Dictionary = job.faults[i]
 		if fault.state == "fixed":
@@ -742,7 +801,7 @@ func _room_prompt(a: Avatar) -> void:
 							ask("part", {"job": a.room, "fault": i})
 							sfx.play("pickup", 0.7, 1.2)}
 			else:
-				_prompt = {"text": "Needs a %s: fetch one from the shelf at the back of the van" % Biz.PART_NAMES[def.part].to_lower(), "enabled": false, "call": Callable()}
+				_prompt = {"text": "Needs a %s: look in the cupboards, or the shelf at the back of the van" % Biz.PART_NAMES[def.part].to_lower(), "enabled": false, "call": Callable()}
 		else:
 			_prompt = {"text": "%s: %s" % [def.name, "use the " + Biz.TOOLS[def.tool].name.to_lower()], "enabled": true,
 					"call": _begin_fix.bind(a.room, i)}
@@ -824,7 +883,7 @@ func _drop_room(id: int) -> void:
 
 # ------------------------------------------------------------------ repairing
 
-const SEQUENCES := {"leak": ["wrench"], "clog": ["plunger"], "burst": ["cutter", "pipes"], "boiler": ["wrench", "pressure"]}
+const SEQUENCES := {"leak": ["wrench"], "clog": ["plunger"], "burst": ["cutter", "pipes"], "boiler": ["wrench", "pressure"], "tap": ["wrench"], "radiator": ["key"], "paint": ["roller"]}
 
 
 func _begin_fix(job_id: int, index: int) -> void:
@@ -841,7 +900,7 @@ func _begin_fix(job_id: int, index: int) -> void:
 func _next_fix_step() -> void:
 	var seq: Array = _fixing.seq
 	var kind: String = seq[int(_fixing.step)]
-	var tool_key: String = {"wrench": "wrench", "plunger": "plunger", "cutter": "cutter", "pressure": "wrench", "pipes": "wrench"}[kind]
+	var tool_key: String = {"wrench": "wrench", "plunger": "plunger", "cutter": "cutter", "pressure": "wrench", "pipes": "wrench", "key": "key", "roller": "roller"}[kind]
 	_fix.start(kind, biz.sweet_spot(tool_key, bool(_fixing.hard)) + (0.1 if kind == "pressure" else 0.0), bool(_fixing.hard))
 	sfx.play("pickup", 0.5, 0.9)
 

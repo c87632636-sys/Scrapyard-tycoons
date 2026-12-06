@@ -106,12 +106,23 @@ func build(new_look: Dictionary) -> void:
 			_sphere(_torso, 0.05, Color(0.9, 0.78, 0.3), Vector3(side * 0.2, 0.84, 0.35))     # brass buttons
 	else:
 		_box(_torso, Vector3(0.5, 0.06, 0.1), Color(0.15, 0.15, 0.18), Vector3(0, 0.1, 0.34))  # belt
+	# tool belt with pouches and a wrench
+	var leather := Color(0.4, 0.27, 0.16)
+	_cylinder(_torso, 0.445, 0.445, 0.09, leather, Vector3(0, 0.27, 0))
+	_box(_torso, Vector3(0.14, 0.04, 0.06), Color(0.85, 0.75, 0.3), Vector3(0, 0.27, 0.43))
+	for side: float in [-1.0, 1.0]:
+		_box(_torso, Vector3(0.2, 0.2, 0.12), leather.lightened(0.1), Vector3(side * 0.34, 0.14, 0.3), Vector3(0, side * 0.7, 0))
+	_box(_torso, Vector3(0.06, 0.36, 0.05), Color(0.75, 0.77, 0.8), Vector3(0.3, 0.1, 0.4), Vector3(0, 0, 0.1))     # wrench handle
+	_box(_torso, Vector3(0.13, 0.08, 0.05), Color(0.75, 0.77, 0.8), Vector3(0.31, 0.3, 0.4), Vector3(0, 0, 0.1))
 	# head: a big round one
 	_head = Node3D.new()
 	_head.position = Vector3(0, 1.12, 0)
 	_torso.add_child(_head)
 	var head := _sphere(_head, 0.46, skin, Vector3(0, 0.3, 0))
 	head.scale = Vector3(1.08, 1.0, 1.0)
+	for side: float in [-1.0, 1.0]:
+		_sphere(_head, 0.1, skin.darkened(0.08), Vector3(side * 0.48, 0.3, 0))      # ears
+		_box(_head, Vector3(0.17, 0.035, 0.04), Color(0.2, 0.14, 0.1), Vector3(side * 0.18, 0.55, 0.4), Vector3(0, 0, side * -0.18))      # brows
 	_face(_head, int(look.face))
 	_accessory(_head, int(look.acc), skin)
 	_hat(_head, int(look.hat), pants)
@@ -135,7 +146,8 @@ func _limb(parent: Node3D, pos: Vector3, colour: Color, radius: float, length: f
 	parent.add_child(pivot)
 	_capsule(pivot, radius, length, colour, Vector3(0, -length * 0.5 + 0.05, 0))
 	if arm:
-		_sphere(pivot, radius * 1.25, Color.html(BODIES[int(look.body)]), Vector3(0, -length + 0.02, 0))      # mitt
+		_sphere(pivot, radius * 1.3, Color(0.9, 0.78, 0.45), Vector3(0, -length + 0.02, 0))      # work glove
+		_cylinder(pivot, radius * 1.1, radius * 1.1, 0.07, Color(0.9, 0.78, 0.45).darkened(0.15), Vector3(0, -length + 0.14, 0))
 	else:
 		_box(pivot, Vector3(0.3, 0.17, 0.46), Color(0.32, 0.22, 0.15), Vector3(0, -length + 0.02, 0.09))    # boot
 		_box(pivot, Vector3(0.3, 0.05, 0.48), Color(0.12, 0.12, 0.13), Vector3(0, -length - 0.07, 0.09))

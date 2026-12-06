@@ -7,12 +7,14 @@ extends Control
 signal finished(score: float)
 signal cancelled
 
-const NAMES := {"wrench": "TIGHTEN IT UP", "plunger": "PLUNGE!", "cutter": "CUT THE OLD PIPE", "pipes": "FIT THE NEW PIPE", "pressure": "SET THE PRESSURE"}
+const NAMES := {"wrench": "TIGHTEN IT UP", "plunger": "PLUNGE!", "cutter": "CUT THE OLD PIPE", "pipes": "FIT THE NEW PIPE", "pressure": "SET THE PRESSURE", "key": "BLEED THE RADIATOR", "roller": "ROLL ON THE PAINT"}
 const HELP := {
 	"wrench": "Click or press SPACE when the needle is in the green. Three good turns.",
 	"plunger": "Click or press SPACE when the plunger hits the bottom. Six good pumps.",
 	"cutter": "Click or press SPACE when the blade is over the line. Two clean cuts.",
 	"pipes": "Click a tile to turn it. Join the pipe from the left to the right.",
+	"key": "Click or press SPACE when the needle is in the green. Three quarter turns of the key.",
+	"roller": "Click or press SPACE when the roller is on the stain. Three even strokes.",
 	"pressure": "Hold SPACE or the mouse button to build pressure. Keep the needle in the green.",
 }
 
@@ -60,7 +62,7 @@ func start(new_kind: String, new_sweet: float, is_hard: bool) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_speed = (1.15 if hard else 0.9)
 	match kind:
-		"wrench":
+		"wrench", "key", "roller":
 			_need = 3
 		"plunger":
 			_need = 6
@@ -75,7 +77,7 @@ func start(new_kind: String, new_sweet: float, is_hard: bool) -> void:
 			_inside = 0.0
 			_vel = 0.0
 			_zone = randf_range(0.5, 0.75)
-	if kind in ["wrench", "plunger", "cutter"]:
+	if kind in ["wrench", "plunger", "cutter", "key", "roller"]:
 		_zone = randf_range(0.3, 0.7)
 	set_process(true)
 	visible = true
@@ -95,7 +97,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	match kind:
-		"wrench", "plunger", "cutter":
+		"wrench", "plunger", "cutter", "key", "roller":
 			_p += _dir * delta * _speed
 			if _p > 1.0:
 				_p = 1.0
@@ -151,7 +153,7 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	match kind:
-		"wrench", "plunger", "cutter":
+		"wrench", "plunger", "cutter", "key", "roller":
 			_strike()
 		"pipes":
 			if event is InputEventMouseButton:
@@ -321,7 +323,7 @@ func _draw() -> void:
 	draw_string(body, panel.position + Vector2(0, panel.size.y - 14), "ESC to step away", HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 15, Color(0.6, 0.65, 0.75))
 	var mid := panel.position + Vector2(panel.size.x * 0.5, 270.0)
 	match kind:
-		"wrench":
+		"wrench", "key", "roller":
 			_draw_dial(mid)
 		"plunger":
 			_draw_plunger(mid)
@@ -333,7 +335,7 @@ func _draw() -> void:
 			_draw_pressure(mid)
 	if _flash > 0.0:
 		draw_rect(panel, Color(_flash_colour.r, _flash_colour.g, _flash_colour.b, _flash * 0.25))
-	if kind in ["wrench", "plunger", "cutter"]:
+	if kind in ["wrench", "plunger", "cutter", "key", "roller"]:
 		for i in _need:
 			var c := mid + Vector2((i - (_need - 1) * 0.5) * 34.0, 160.0)
 			draw_circle(c, 11.0, Color(0.3, 1.0, 0.45) if i < _hits else Color(0.25, 0.28, 0.4))

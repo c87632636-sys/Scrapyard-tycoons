@@ -20,7 +20,7 @@ func _initialize() -> void:
 		ids[j.address] = true
 		check(j.faults.size() >= 1 and j.faults.size() <= 4, "fault count")
 		for f in j.faults:
-			check(f.type in ["leak", "clog"], "level 0 faults are simple")
+			check(f.type in ["leak", "clog", "tap", "paint", "radiator"], "level 0 faults are simple")
 	var job: Dictionary = b.jobs[0]
 	for f in job.faults:
 		f.state = "fixed"

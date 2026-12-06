@@ -9,12 +9,14 @@ const SLOT_SPACING := 80.0
 const SLOT_Z := 4000.0
 
 const POOLS := {
-	"sink": [Vector2(-0.3, -6.1), Vector2(-4.7, -6.1), Vector2(7.2, 0.45)],
+	"sink": [Vector2(-0.3, -6.4), Vector2(-4.7, -6.4), Vector2(7.2, 0.2)],
 	"toilet": [Vector2(-8.2, -3.2)],
 	"pipe": [Vector2(8.3, 1.8), Vector2(8.3, 4.2)],
 	"boiler": [Vector2(5.0, 0.4)],
+	"wall": [Vector2(-7.9, -0.38), Vector2(3.62, -1.8), Vector2(3.38, -2.3)],
 }
-const FALLBACK := {"sink": ["pipe", "toilet"], "toilet": ["sink", "pipe"], "pipe": ["sink", "toilet"], "boiler": ["pipe", "sink"]}
+const WALL_FACING := {Vector2(-7.9, -0.38): Vector3(0, 0, 1), Vector2(3.62, -1.8): Vector3(1, 0, 0), Vector2(3.38, -2.3): Vector3(-1, 0, 0)}
+const FALLBACK := {"sink": ["pipe", "toilet"], "toilet": ["sink", "pipe"], "pipe": ["sink", "toilet"], "boiler": ["pipe", "sink"], "wall": ["pipe", "sink"]}
 const VALVE := Vector2(8.3, 6.2)
 const FLOOR := 0.45      # height of the floor above the street, so the room sits on the lot
 
@@ -66,14 +68,20 @@ static func build(parent: Node3D, job: Dictionary, city_solids: Solids, palette_
 	var batch := Batch.new()
 	_shell(batch, solids, group, rng)
 	_decorate(root, solids, group, origin, rng)
+	var cupboards: Array = []
+	_fixtures(root, batch, solids, group, origin, cupboards)
+	_cupboards(root, solids, group, origin, cupboards)
 	batch.commit(root, true)
 	_lights(root)
+	_stock(root, cupboards, job, rng)
+	for c: Dictionary in cupboards:
+		c["stand"] = solids.world(c.stand_local)
+		c["world"] = solids.world(c.pos)
 
 	# fixtures: each fault takes the next free spot in the pool for its kind
 	var used := {}
 	var spots: Array = []
 	var visuals: Array = []
-	var fixture_batch := Batch.new()
 	for i in (job.faults as Array).size():
 		var fault: Dictionary = job.faults[i]
 		var pool: String = Biz.FAULTS[fault.type].where
@@ -91,22 +99,26 @@ static func build(parent: Node3D, job: Dictionary, city_solids: Solids, palette_
 		if spot_kind == "":
 			spot = Vector2(-6.0 + i * 1.5, 5.8)
 			spot_kind = "sink"
-		_fixture(fixture_batch, solids, group, origin, spot_kind, spot)
 		var facing := Vector3(0, 0, 1)
 		if spot_kind == "toilet":
 			facing = Vector3(1, 0, 0)
 		elif spot.x > 6.0 and spot_kind == "pipe":
 			facing = Vector3(-1, 0, 0)
+		elif spot_kind == "wall":
+			facing = WALL_FACING.get(spot, Vector3(0, 0, 1))
 		var stand := Vector3(spot.x, 0, spot.y) + facing * 1.7
 		if spot_kind == "boiler":
 			stand = Vector3(spot.x, 0, spot.y + 1.8)
+		elif spot_kind == "wall":
+			stand = Vector3(spot.x, 0, spot.y) + facing * 1.4
 		var node := Node3D.new()
 		node.position = Vector3(spot.x, 0, spot.y)
+		if spot_kind == "wall":
+			node.rotation.y = atan2(facing.x, facing.z)
 		root.add_child(node)
 		var visual := _fault_visual(node, fault, spot_kind, facing)
 		visuals.append(visual)
 		spots.append({"pos": solids.world(stand), "kind": spot_kind, "node": node})
-	fixture_batch.commit(root, false)
 	# the main valve in the utility room
 	var valve_node := Node3D.new()
 	valve_node.position = Vector3(VALVE.x, 0, VALVE.y)
@@ -126,7 +138,7 @@ static func build(parent: Node3D, job: Dictionary, city_solids: Solids, palette_
 	var puddle := LP.prism(root, 10, 1.0, 1.0, 0.04, Color(0.35, 0.65, 0.95, 0.65), Vector3(0.0, 0.17, 1.0))
 	puddle.scale = Vector3(0.01, 1, 0.01)
 	puddle.name = "puddle"
-	return {"root": root, "origin": centre, "yaw": yaw, "spawn": solids.world(Vector3(0, 0, D * 0.5 - 2.2)), "exit": solids.world(Vector3(0, 0, D * 0.5 + 0.9)),
+	return {"cupboards": cupboards, "root": root, "origin": centre, "yaw": yaw, "spawn": solids.world(Vector3(0, 0, D * 0.5 - 2.2)), "exit": solids.world(Vector3(0, 0, D * 0.5 + 0.9)),
 			"valve": solids.world(Vector3(VALVE.x - 1.4, 0, VALVE.y)), "valve_node": valve_node, "spots": spots, "visuals": visuals,
 			"puddle": puddle, "group": group}
 
@@ -340,7 +352,6 @@ static func _decorate(root: Node3D, solids: Solids, group: String, origin: Vecto
 	_put(root, solids, group, origin, F % "pictureframe_large_B", Vector2(8.85, -4.0), -90.0, false, 2.0)
 	# utility room: shelves, a cabinet and crates
 	_put(root, solids, group, origin, F % "shelf_A_big", Vector2(6.0, 6.6), 180.0)
-	_put(root, solids, group, origin, F % "cabinet_small_decorated", Vector2(4.4, 6.4), 180.0)
 	var crates := Batch.new()
 	crates.box(Vector3(0.9, 0.7, 0.9), Vector3(5.2, 0.45, 4.6), Color(0.72, 0.55, 0.32))
 	crates.box(Vector3(0.8, 0.6, 0.8), Vector3(5.3, 1.1, 4.6), Color(0.66, 0.5, 0.3))
@@ -363,6 +374,179 @@ static func _bath(root: Node3D, solids: Solids, group: String, origin: Vector3) 
 	solids.add(Rect2(Vector2(origin.x - 8.9, origin.z - 7.0), Vector2(2.8, 1.5)), group)
 
 
+## All the fixed plumbing is always there, broken or not: basins, toilet, radiators, boiler.
+static func _fixtures(root: Node3D, batch: Batch, solids: Solids, group: String, origin: Vector3, cupboards: Array) -> void:
+	for kind: String in ["sink", "toilet", "pipe", "boiler"]:
+		for p: Vector2 in POOLS[kind]:
+			_fixture(batch, solids, group, origin, kind, p)
+			if kind == "sink":
+				var name_ := "Kitchen sink cupboard" if p.x > -2.0 and p.y < -5.0 else ("Bathroom basin cupboard" if p.y < -5.0 else "Utility sink cupboard")
+				cupboards.append(_cupboard(root, name_, Vector2(p.x, p.y), 0.0, Vector3(2.8, 0.82, 1.0), 2, true))
+
+
+static func _cupboards(root: Node3D, solids: Solids, group: String, origin: Vector3, cupboards: Array) -> void:
+	cupboards.append(_cupboard(root, "Tall cupboard", Vector2(4.6, 6.6), 180.0, Vector3(1.3, 2.2, 0.6), 2, false))
+	cupboards.append(_cupboard(root, "Kitchen cupboard", Vector2(3.0, -6.5), 0.0, Vector3(0.9, 0.9, 0.7), 1, false))
+	cupboards.append(_cupboard(root, "Bathroom cabinet", Vector2(-3.4, -1.9), -90.0, Vector3(1.0, 1.8, 0.45), 1, false))
+	cupboards.append(_cupboard(root, "Wardrobe", Vector2(8.5, -1.9), -90.0, Vector3(1.2, 2.3, 0.6), 2, false))
+	for c: Dictionary in cupboards:
+		if bool(c.fixture):
+			continue
+		var at: Vector2 = c.at
+		var size: Vector3 = c.size
+		var yaw_deg := float(c.yaw)
+		var sz := Vector2(size.x, size.z)
+		if absf(fposmod(yaw_deg, 180.0) - 90.0) < 1.0:
+			sz = Vector2(sz.y, sz.x)
+		solids.add(Rect2(Vector2(origin.x + at.x, origin.z + at.y) - sz * 0.5, sz), group)
+
+
+## A cupboard you can open: carcass, doors on hinges and a shelf. `fixture` cupboards sit under a basin that already has a solid.
+## Faces local +z after `yaw_deg`. Returns the record the game keeps: {name, doors, open, items, nodes, stand, at}.
+static func _cupboard(root: Node3D, name_: String, at: Vector2, yaw_deg: float, size: Vector3, door_count: int, fixture: bool) -> Dictionary:
+	var node := Node3D.new()
+	node.position = Vector3(at.x, 0.11, at.y)
+	node.rotation_degrees.y = yaw_deg
+	root.add_child(node)
+	var wood := Color(0.78, 0.7, 0.55) if not fixture else Color(0.85, 0.82, 0.76)
+	var inner := wood.darkened(0.12)
+	var t := 0.04
+	LP.box(node, Vector3(size.x, t, size.z), inner, Vector3(0, t * 0.5, 0))
+	LP.box(node, Vector3(size.x, t, size.z), inner, Vector3(0, size.y - t * 0.5, 0))
+	LP.box(node, Vector3(size.x, size.y, t), inner, Vector3(0, size.y * 0.5, -size.z * 0.5 + t * 0.5))
+	for sx: float in [-1.0, 1.0]:
+		LP.box(node, Vector3(t, size.y, size.z), wood, Vector3(sx * (size.x * 0.5 - t * 0.5), size.y * 0.5, 0))
+	if size.y > 1.4:
+		LP.box(node, Vector3(size.x - t * 2.0, t, size.z - t), inner, Vector3(0, size.y * 0.5, 0))
+	var pivots: Array = []
+	var dw := size.x / float(door_count)
+	for i in door_count:
+		var pivot := Node3D.new()
+		var left := i % 2 == 0
+		pivot.position = Vector3(-size.x * 0.5 + i * dw if left else -size.x * 0.5 + (i + 1) * dw, 0, size.z * 0.5)
+		node.add_child(pivot)
+		var sign_ := 1.0 if left else -1.0
+		LP.box(pivot, Vector3(dw - 0.02, size.y - 0.04, 0.035), wood.lightened(0.08), Vector3(sign_ * dw * 0.5, size.y * 0.5, 0.02))
+		LP.box(pivot, Vector3(0.04, 0.16, 0.04), Color(0.78, 0.78, 0.82), Vector3(sign_ * (dw - 0.1), size.y * 0.55 if size.y > 1.4 else size.y * 0.6, 0.06))
+		pivot.set_meta("sign", sign_)
+		pivots.append(pivot)
+	if fixture:
+		# what you see when the doors open: the supply pipes with their isolating valves, and the trap
+		var chrome := Color(0.8, 0.82, 0.86)
+		var copper := Color(0.85, 0.52, 0.28)
+		for sx: float in [-0.25, 0.25]:
+			LP.box(node, Vector3(0.035, 0.5, 0.035), copper, Vector3(sx, 0.5, -0.38))
+			LP.box(node, Vector3(0.09, 0.07, 0.09), chrome, Vector3(sx, 0.3, -0.38))
+			LP.box(node, Vector3(0.05, 0.05, 0.05), Color(0.9, 0.2, 0.2) if sx < 0.0 else Color(0.2, 0.45, 0.9), Vector3(sx, 0.3, -0.31))
+		LP.box(node, Vector3(0.06, 0.3, 0.06), chrome, Vector3(0, 0.55, -0.05))
+		LP.box(node, Vector3(0.06, 0.06, 0.4), chrome, Vector3(0, 0.38, -0.2))
+		LP.prism(node, 10, 0.09, 0.09, 0.12, chrome, Vector3(0, 0.34, -0.05))
+		LP.box(node, Vector3(0.06, 0.06, 0.3), chrome, Vector3(0, 0.3, -0.35))
+		LP.box(node, Vector3(0.28, 0.3, 0.25), Color(0.25, 0.4, 0.7), Vector3(0.9, 0.15, 0.05))      # a bucket
+	return {"name": name_, "node": node, "doors": pivots, "open": false, "items": [], "nodes": [], "at": at, "yaw": yaw_deg, "size": size, "fixture": fixture, "stand": Vector3.ZERO, "tween": null}
+
+
+## Puts the parts the job needs into the cupboards (and some clutter), and works out where to stand to use each one.
+static func _stock(root: Node3D, cupboards: Array, job: Dictionary, rng: RandomNumberGenerator) -> void:
+	for fault: Dictionary in job.faults:
+		var part: String = Biz.FAULTS[fault.type].part
+		if part != "" and fault.state != "fixed" and not fault.part:
+			var c: Dictionary = cupboards[rng.randi() % cupboards.size()]
+			(c.items as Array).append(part)
+	for c: Dictionary in cupboards:
+		var node := c.node as Node3D
+		var size: Vector3 = c.size
+		var shelf_y := 0.06 if size.y < 1.4 else (0.06 if rng.randf() < 0.5 else size.y * 0.5 + 0.04)
+		var slot := 0
+		for kind: String in c.items:
+			var item := make_item(kind)
+			node.add_child(item)
+			item.position = Vector3(-size.x * 0.25 + slot * 0.32, shelf_y, 0.0)
+			(c.nodes as Array).append(item)
+			slot += 1
+		# clutter that does nothing
+		for k in rng.randi_range(1, 3):
+			var junk := make_item(["bottle", "rags", "box", "bottle"][rng.randi() % 4])
+			node.add_child(junk)
+			junk.position = Vector3(size.x * 0.2 + k * 0.2 - 0.3, 0.06 if size.y < 1.4 else 0.06, -0.05 + rng.randf() * 0.1)
+	for c: Dictionary in cupboards:
+		var local := Vector3(float((c.at as Vector2).x), 0, float((c.at as Vector2).y))
+		var front := Vector3(0, 0, 1).rotated(Vector3.UP, deg_to_rad(float(c.yaw)))
+		c["front"] = front
+		c["pos"] = local + front * float((c.size as Vector3).z) * 0.5
+		c["stand_local"] = local + front * (float((c.size as Vector3).z) * 0.5 + 0.9)
+
+
+static func make_item(kind: String) -> Node3D:
+	var n := Node3D.new()
+	match kind:
+		"paint":
+			LP.prism(n, 10, 0.13, 0.13, 0.22, Color(0.85, 0.85, 0.88), Vector3(0, 0.11, 0))
+			LP.prism(n, 10, 0.1, 0.1, 0.02, Color(0.95, 0.8, 0.3), Vector3(0, 0.23, 0))
+			LP.prism(n, 10, 0.135, 0.135, 0.08, Color(0.98, 0.9, 0.55), Vector3(0, 0.12, 0))
+		"washer":
+			LP.prism(n, 10, 0.06, 0.06, 0.02, Color(0.15, 0.15, 0.17), Vector3(0, 0.01, 0))
+			LP.box(n, Vector3(0.18, 0.1, 0.12), Color(0.9, 0.9, 0.85), Vector3(0, 0.05, 0.12))
+		"pipe":
+			LP.prism(n, 8, 0.05, 0.05, 0.7, Color(0.85, 0.52, 0.28), Vector3(0, 0.06, 0), Vector3(PI / 2, 0, 0))
+		"valve":
+			LP.box(n, Vector3(0.18, 0.14, 0.14), Color(0.8, 0.7, 0.3), Vector3(0, 0.07, 0))
+			LP.prism(n, 8, 0.07, 0.07, 0.03, Color(0.85, 0.15, 0.15), Vector3(0, 0.17, 0))
+		"bottle":
+			LP.prism(n, 8, 0.06, 0.06, 0.26, Color(0.3, 0.7, 0.85), Vector3(0, 0.13, 0))
+			LP.prism(n, 8, 0.03, 0.03, 0.06, Color(0.9, 0.9, 0.9), Vector3(0, 0.29, 0))
+		"rags":
+			LP.box(n, Vector3(0.3, 0.12, 0.22), Color(0.88, 0.85, 0.78), Vector3(0, 0.06, 0))
+		_:
+			LP.box(n, Vector3(0.28, 0.2, 0.2), Color(0.7, 0.55, 0.35), Vector3(0, 0.1, 0))
+	return n
+
+
+## Where the cupboard record's doors are right now and the swing animation.
+static func set_open(c: Dictionary, open: bool) -> void:
+	c.open = open
+	var node := c.node as Node3D
+	var old: Variant = c.get("tween")
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).kill()
+	var tween := node.create_tween().set_parallel(true)
+	for pivot: Node3D in c.doors:
+		var sign_ := float(pivot.get_meta("sign"))
+		tween.tween_property(pivot, "rotation:y", (-1.9 * sign_) if open else 0.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	c.tween = tween
+
+
+static func _sink(batch: Batch, solids: Solids, group: String, origin: Vector3, p: Vector2) -> void:
+	var steel := Color(0.78, 0.8, 0.84)
+	var top := Color(0.35, 0.33, 0.32) if p.y < -5.0 and p.x > -2.0 else Color(0.9, 0.9, 0.88)
+	var bowl := Color(0.72, 0.74, 0.78) if p.y < -5.0 and p.x > -2.0 else Color(0.96, 0.97, 0.98)
+	var hole_z := p.y - 0.03
+	# worktop with a real hole for the bowl
+	batch.box(Vector3(0.95, 0.06, 1.1), Vector3(p.x - 0.925, 0.92, p.y), top)
+	batch.box(Vector3(0.95, 0.06, 1.1), Vector3(p.x + 0.925, 0.92, p.y), top)
+	batch.box(Vector3(0.9, 0.06, 0.27), Vector3(p.x, 0.92, p.y + 0.415), top)
+	batch.box(Vector3(0.9, 0.06, 0.21), Vector3(p.x, 0.92, p.y - 0.445), top)
+	# the bowl: floor, four walls and a plug hole
+	batch.box(Vector3(0.88, 0.03, 0.58), Vector3(p.x, 0.72, hole_z), bowl)
+	batch.box(Vector3(0.9, 0.2, 0.03), Vector3(p.x, 0.82, hole_z + 0.3), bowl)
+	batch.box(Vector3(0.9, 0.2, 0.03), Vector3(p.x, 0.82, hole_z - 0.3), bowl)
+	batch.box(Vector3(0.03, 0.2, 0.62), Vector3(p.x - 0.45, 0.82, hole_z), bowl)
+	batch.box(Vector3(0.03, 0.2, 0.62), Vector3(p.x + 0.45, 0.82, hole_z), bowl)
+	batch.box(Vector3(0.1, 0.01, 0.1), Vector3(p.x, 0.74, hole_z), Color(0.15, 0.15, 0.17))
+	# mixer tap: base, neck, arched spout, nozzle and two levers
+	batch.prism(8, 0.07, 0.06, 0.06, Vector3(p.x, 0.98, p.y - 0.38), steel)
+	batch.box(Vector3(0.06, 0.3, 0.06), Vector3(p.x, 1.14, p.y - 0.38), steel)
+	batch.box(Vector3(0.06, 0.06, 0.3), Vector3(p.x, 1.31, p.y - 0.24), steel)
+	batch.box(Vector3(0.06, 0.1, 0.06), Vector3(p.x, 1.26, p.y - 0.1), steel)
+	for sx: float in [-1.0, 1.0]:
+		batch.box(Vector3(0.2, 0.04, 0.05), Vector3(p.x + sx * 0.2, 1.0, p.y - 0.38), steel)
+		batch.box(Vector3(0.05, 0.05, 0.05), Vector3(p.x + sx * 0.3, 1.03, p.y - 0.38), Color(0.9, 0.2, 0.2) if sx < 0.0 else Color(0.2, 0.45, 0.9))
+	# splashback tiles on the wall behind
+	batch.box(Vector3(2.8, 0.35, 0.04), Vector3(p.x, 1.15, p.y - 0.53), Color(0.93, 0.94, 0.9))
+	batch.box(Vector3(2.8, 0.03, 0.05), Vector3(p.x, 0.97, p.y - 0.53), Color(0.7, 0.72, 0.7))
+	solids.add(Rect2(Vector2(origin.x + p.x - 1.5, origin.z + p.y - 0.6), Vector2(3.0, 1.2)), group)
+
+
 static func _sofa(batch: Batch, solids: Solids, group: String, origin: Vector3, at: Vector2, colour: Color) -> void:
 	batch.box(Vector3(3.6, 0.7, 1.3), Vector3(at.x, 0.5, at.y), colour)
 	batch.box(Vector3(3.6, 0.9, 0.35), Vector3(at.x, 1.0, at.y + 0.5), colour.darkened(0.15))
@@ -378,13 +562,7 @@ static func _fixture(batch: Batch, solids: Solids, group: String, origin: Vector
 	var pipe := Color(0.85, 0.52, 0.28)
 	match kind:
 		"sink":
-			batch.box(Vector3(2.8, 1.0, 1.1), Vector3(p.x, 0.5, p.y), Color(0.55, 0.38, 0.25))
-			batch.box(Vector3(2.9, 0.1, 1.2), Vector3(p.x, 1.05, p.y), Color(0.85, 0.85, 0.88))
-			batch.box(Vector3(1.1, 0.12, 0.7), Vector3(p.x, 1.1, p.y), Color(0.55, 0.62, 0.7))
-			batch.box(Vector3(0.12, 0.5, 0.12), Vector3(p.x, 1.35, p.y - 0.35), steel)
-			batch.box(Vector3(0.12, 0.1, 0.35), Vector3(p.x, 1.55, p.y - 0.2), steel)
-			batch.box(Vector3(0.14, 1.2, 0.14), Vector3(p.x + 0.7, 0.55, p.y - 0.4), pipe)
-			solids.add(Rect2(Vector2(origin.x + p.x - 1.5, origin.z + p.y - 0.6), Vector2(3.0, 1.2)), group)
+			_sink(batch, solids, group, origin, p)
 		"toilet":
 			batch.box(Vector3(0.9, 0.55, 0.7), Vector3(p.x, 0.3, p.y), white)
 			batch.box(Vector3(0.5, 0.8, 0.8), Vector3(p.x - 0.5, 0.75, p.y), white)
@@ -407,13 +585,16 @@ static func _fixture(batch: Batch, solids: Solids, group: String, origin: Vector
 
 ## Drips, a beacon and a note on what is needed. Returns {drip, marker, label, tick}.
 static func _fault_visual(parent: Node3D, fault: Dictionary, kind: String, facing: Vector3) -> Dictionary:
-	var height := {"sink": 1.0, "toilet": 0.7, "pipe": 1.6, "boiler": 1.2}[kind] as float
+	var height := {"sink": 1.28, "toilet": 0.7, "pipe": 1.6, "boiler": 1.2, "wall": 1.5}[kind] as float
 	var drip := CPUParticles3D.new()
 	drip.position = Vector3(0, height, 0) + facing * 0.25
+	if kind == "sink":
+		drip.position = Vector3(0, height, -0.03)
+		drip.direction = Vector3(0, -1, 0)
 	drip.amount = 24
 	drip.lifetime = 0.8
-	drip.direction = Vector3(facing.x * 0.6, 0.4, facing.z * 0.6)
-	drip.spread = 35.0
+	drip.direction = Vector3(facing.x * 0.6, 0.4, facing.z * 0.6) if kind != "sink" else Vector3(0, -1, 0)
+	drip.spread = 35.0 if kind != "sink" else 8.0
 	drip.initial_velocity_min = 1.5 if fault.type != "burst" else 4.5
 	drip.initial_velocity_max = 2.5 if fault.type != "burst" else 6.5
 	drip.gravity = Vector3(0, -9.0, 0)
@@ -424,14 +605,31 @@ static func _fault_visual(parent: Node3D, fault: Dictionary, kind: String, facin
 	ball.rings = 2
 	drip.mesh = ball
 	drip.material_override = LP.mat(Color(0.4, 0.75, 1.0), 0.8)
-	drip.emitting = fault.type != "clog" and fault.type != "boiler"
+	drip.emitting = fault.type != "clog" and fault.type != "boiler" and fault.type != "paint" and fault.type != "radiator"
+	var stain: Node3D = null
+	var fresh: Node3D = null
+	if kind == "wall":
+		stain = Node3D.new()
+		stain.position = Vector3(0, 1.5, 0.03)
+		parent.add_child(stain)
+		LP.box(stain, Vector3(1.9, 1.4, 0.02), Color(0.62, 0.56, 0.38))
+		LP.box(stain, Vector3(1.3, 1.0, 0.03), Color(0.46, 0.42, 0.28), Vector3(0.1, -0.05, 0.01))
+		LP.box(stain, Vector3(0.7, 0.55, 0.04), Color(0.32, 0.3, 0.2), Vector3(-0.2, 0.1, 0.02))
+		LP.box(stain, Vector3(0.25, 0.18, 0.05), Color(0.82, 0.78, 0.66), Vector3(0.5, 0.45, 0.02), Vector3(0, 0, 0.4))
+		LP.box(stain, Vector3(0.18, 0.3, 0.05), Color(0.82, 0.78, 0.66), Vector3(-0.7, -0.35, 0.02), Vector3(0, 0, -0.3))
+		fresh = Node3D.new()
+		fresh.position = Vector3(0, 1.5, 0.05)
+		fresh.visible = false
+		parent.add_child(fresh)
+		LP.box(fresh, Vector3(2.0, 1.5, 0.03), Color(0.98, 0.9, 0.62))
 	parent.add_child(drip)
 	var marker := Node3D.new()
 	marker.position = Vector3(0, 2.4 if kind != "toilet" else 2.0, 0)
+	marker.visible = true
 	parent.add_child(marker)
 	LP.prism(marker, 4, 0.0, 0.2, 0.4, Color(1.0, 0.3, 0.25), Vector3.ZERO, Vector3(PI, 0, 0), 1.2)
 	var label := Label3D.new()
-	label.pixel_size = 0.0055
+	label.pixel_size = 0.004
 	label.position = Vector3(0, 0.55, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.outline_size = 8
@@ -456,7 +654,7 @@ static func _fault_visual(parent: Node3D, fault: Dictionary, kind: String, facin
 		smoke.mesh = puff
 		smoke.material_override = LP.mat(Color(0.25, 0.25, 0.28, 0.6))
 		parent.add_child(smoke)
-	return {"drip": drip, "marker": marker, "label": label, "smoke": smoke, "node": parent}
+	return {"drip": drip, "marker": marker, "label": label, "smoke": smoke, "node": parent, "stain": stain, "fresh": fresh}
 
 
 ## Brings the visuals in line with the job: broken things drip and glow, fixed things go quiet and green.
@@ -474,6 +672,9 @@ static func refresh(info: Dictionary, job: Dictionary, time: float) -> void:
 		var broken: bool = fault.state != "fixed"
 		var def: Dictionary = Biz.FAULTS[fault.type]
 		(v.drip as CPUParticles3D).emitting = broken and def.valve and valve_open
+		if v.stain:
+			(v.stain as Node3D).visible = broken
+			(v.fresh as Node3D).visible = not broken
 		if v.smoke:
 			(v.smoke as CPUParticles3D).emitting = broken
 		var marker := v.marker as Node3D
@@ -490,7 +691,7 @@ static func refresh(info: Dictionary, job: Dictionary, time: float) -> void:
 			if def.valve and not job.valve:
 				need = "Shut the main valve first"
 			elif def.part != "" and not fault.part:
-				need = "Needs: %s (from the van)" % Biz.PART_NAMES[def.part]
+				need = "Needs: %s (look in the cupboards)" % Biz.PART_NAMES[def.part]
 			else:
 				need = "Use the %s" % Biz.TOOLS[def.tool].name
 			label.text = "%s\n%s" % [def.name, need]
