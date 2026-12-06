@@ -19,8 +19,7 @@ func _initialize() -> void:
 		var p := Plumber.new()
 		root.add_child(p)
 		var lk := Plumber.crew(i)
-		lk["kind"] = [2, 1, 2, 0][i]
-		lk["body"] = 9 if i == 0 else int(lk.body)
+		lk["kind"] = 2
 		p.build(lk)
 		p.position = Vector3(i * 1.2 - 1.8, 0, 0)
 		p.pose(modes[i])

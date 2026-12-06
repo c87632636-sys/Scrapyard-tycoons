@@ -19,9 +19,9 @@ const ACCESSORIES := ["None", "Moustache", "Beard", "Glasses", "Shades"]
 const FACES := ["Happy", "Grin", "Whoa", "Meh", "Tongue", "Grumpy", "Derp", "Wink"]
 
 # row key, menu name, how many choices
-const ROWS := [["body", "Colour", 12], ["face", "Face", 8], ["overall", "Outfit", 6], ["hat", "Hat", 7], ["acc", "Extras", 5], ["kind", "Type", 3]]
+const ROWS := [["body", "Colour", 12], ["hat", "Hat", 7]]
 
-var look := {"body": 5, "face": 0, "overall": 0, "hat": 0, "acc": 0, "kind": 0}
+var look := {"body": 5, "face": 0, "overall": 0, "hat": 0, "acc": 0, "kind": 2}
 var carrying := false
 
 var _mode := ""
@@ -59,10 +59,11 @@ static func choice_name(key: String, index: int) -> String:
 
 
 static func crew(index: int) -> Dictionary:
-	return [{"body": 5, "face": 0, "overall": 0, "hat": 2, "acc": 0},
-			{"body": 0, "face": 1, "overall": 1, "hat": 1, "acc": 1},
-			{"body": 3, "face": 4, "overall": 2, "hat": 3, "acc": 0},
-			{"body": 2, "face": 7, "overall": 3, "hat": 6, "acc": 3}][index % 4].duplicate()
+	# everyone is the robot
+	return [{"body": 5, "face": 0, "overall": 0, "hat": 2, "acc": 0, "kind": 2},
+			{"body": 0, "face": 0, "overall": 1, "hat": 1, "acc": 0, "kind": 2},
+			{"body": 3, "face": 0, "overall": 2, "hat": 3, "acc": 0, "kind": 2},
+			{"body": 2, "face": 0, "overall": 3, "hat": 6, "acc": 0, "kind": 2}][index % 4].duplicate()
 
 
 static func clean(raw: Variant) -> Dictionary:
@@ -195,6 +196,12 @@ func _build_robot(skin: Color) -> void:
 		head_node.reparent(_head, true)
 		(head_node as Node3D).scale *= 0.8
 		(head_node as Node3D).position.y -= 0.12
+		var hn := head_node as MeshInstance3D
+		var top_y := (hn.transform * hn.mesh.get_aabb()).end.y
+		var hat_holder := Node3D.new()
+		hat_holder.position = Vector3(0, top_y - 0.58, 0)
+		_head.add_child(hat_holder)
+		_hat(hat_holder, int(look.hat), Color(0.85, 0.2, 0.2).lerp(Color.html(BODIES[int(look.body)]), 0.5))
 	var steel := Color(0.62, 0.66, 0.72)
 	# the robot keeps its own stubby arms, hung from pivots so they still swing
 	var stubs: Array[Node3D] = []

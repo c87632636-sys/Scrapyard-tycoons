@@ -17,7 +17,7 @@ func setup(look: Dictionary) -> void:
 		child.queue_free()
 	var skin: Color = Color(Plumber.BODIES[clampi(int(look.get("body", 5)), 0, Plumber.BODIES.size() - 1)])
 	var outfit: Dictionary = Plumber.OUTFITS[clampi(int(look.get("overall", 0)), 0, Plumber.OUTFITS.size() - 1)]
-	var sleeve: Color = Color(outfit.top) if str(outfit.top) != "" else Color(outfit.pants).lightened(0.05)
+	var sleeve := Color(0.62, 0.66, 0.72)      # the robot's steel arms
 	_arm_l = _make_arm(-1.0, skin, sleeve, false)
 	_arm_r = _make_arm(1.0, skin, sleeve, true)
 
