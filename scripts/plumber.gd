@@ -19,9 +19,9 @@ const ACCESSORIES := ["None", "Moustache", "Beard", "Glasses", "Shades"]
 const FACES := ["Happy", "Grin", "Whoa", "Meh", "Tongue", "Grumpy", "Derp", "Wink"]
 
 # row key, menu name, how many choices
-const ROWS := [["body", "Colour", 12], ["face", "Face", 8], ["overall", "Outfit", 6], ["hat", "Hat", 7], ["acc", "Extras", 5]]
+const ROWS := [["body", "Colour", 12], ["face", "Face", 8], ["overall", "Outfit", 6], ["hat", "Hat", 7], ["acc", "Extras", 5], ["kind", "Type", 2]]
 
-var look := {"body": 5, "face": 0, "overall": 0, "hat": 0, "acc": 0}
+var look := {"body": 5, "face": 0, "overall": 0, "hat": 0, "acc": 0, "kind": 0}
 var carrying := false
 
 var _mode := ""
@@ -45,6 +45,8 @@ var _t := 0.0
 
 static func choice_name(key: String, index: int) -> String:
 	match key:
+		"kind":
+			return ["Person", "Bear"][index]
 		"face":
 			return FACES[index]
 		"overall":
@@ -126,8 +128,17 @@ func build(new_look: Dictionary) -> void:
 	var head := _sphere(_head, 0.46, skin, Vector3(0, 0.3, 0))
 	head.scale = Vector3(1.08, 1.0, 1.0)
 	for side: float in [-1.0, 1.0]:
-		_sphere(_head, 0.1, skin.darkened(0.08), Vector3(side * 0.48, 0.3, 0))      # ears
+		if int(look.kind) == 0:
+			_sphere(_head, 0.1, skin.darkened(0.08), Vector3(side * 0.48, 0.3, 0))      # ears
 		_box(_head, Vector3(0.17, 0.035, 0.04), Color(0.2, 0.14, 0.1), Vector3(side * 0.18, 0.55, 0.4), Vector3(0, 0, side * -0.18))      # brows
+	if int(look.kind) == 1:
+		# an original bear: round ears with pink insides, a lighter muzzle and a big nose
+		for side: float in [-1.0, 1.0]:
+			_sphere(_head, 0.19, skin, Vector3(side * 0.34, 0.72, -0.02))
+			_sphere(_head, 0.11, skin.lightened(0.45), Vector3(side * 0.34, 0.72, 0.1))
+		var muzzle := _sphere(_head, 0.22, skin.lightened(0.35), Vector3(0, 0.16, 0.36))
+		muzzle.scale = Vector3(1.2, 0.9, 0.8)
+		_sphere(_head, 0.07, Color(0.15, 0.1, 0.1), Vector3(0, 0.24, 0.5))
 	_face(_head, int(look.face))
 	_accessory(_head, int(look.acc), skin)
 	_hat(_head, int(look.hat), pants)

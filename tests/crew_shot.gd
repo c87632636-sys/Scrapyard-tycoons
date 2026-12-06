@@ -18,7 +18,10 @@ func _initialize() -> void:
 	for i in 4:
 		var p := Plumber.new()
 		root.add_child(p)
-		p.build(Plumber.crew(i))
+		var lk := Plumber.crew(i)
+		lk["kind"] = 1 if i % 2 == 0 else 0
+		lk["body"] = 9 if i == 0 else int(lk.body)
+		p.build(lk)
 		p.position = Vector3(i * 1.2 - 1.8, 0, 0)
 		p.pose(modes[i])
 		nodes.append(p)
