@@ -31,3 +31,6 @@ Credits: Rocketbox Avatar Library (Microsoft, MIT); fonts under the SIL OFL.
 - Fonts: SIL Open Font License.
 
 - Robot character model: supplied by the project owner (licence not stated; confirm before releasing).
+
+## Character model
+`assets/wolf/wolf.fbx` is the playable character. It was supplied by the project owner (an AI-generated mesh, Tripo); its licence is unknown, so check it before any public release. `assets/robot/robot.fbx` is also user-supplied, licence unknown, and no longer used.

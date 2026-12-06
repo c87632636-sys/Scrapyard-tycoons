@@ -21,7 +21,7 @@ const FACES := ["Happy", "Grin", "Whoa", "Meh", "Tongue", "Grumpy", "Derp", "Win
 # row key, menu name, how many choices
 const ROWS := [["body", "Colour", 12], ["hat", "Hat", 7]]
 
-var look := {"body": 5, "face": 0, "overall": 0, "hat": 0, "acc": 0, "kind": 2}
+var look := {"body": 5, "face": 0, "overall": 0, "hat": 0, "acc": 0, "kind": 3}
 var carrying := false
 
 var _mode := ""
@@ -46,7 +46,7 @@ var _t := 0.0
 static func choice_name(key: String, index: int) -> String:
 	match key:
 		"kind":
-			return ["Person", "Bear", "Robot"][index]
+			return ["Person", "Bear", "Robot", "Wolf"][index]
 		"face":
 			return FACES[index]
 		"overall":
@@ -60,10 +60,10 @@ static func choice_name(key: String, index: int) -> String:
 
 static func crew(index: int) -> Dictionary:
 	# everyone is the robot
-	return [{"body": 5, "face": 0, "overall": 0, "hat": 2, "acc": 0, "kind": 2},
-			{"body": 0, "face": 0, "overall": 1, "hat": 1, "acc": 0, "kind": 2},
-			{"body": 3, "face": 0, "overall": 2, "hat": 3, "acc": 0, "kind": 2},
-			{"body": 2, "face": 0, "overall": 3, "hat": 6, "acc": 0, "kind": 2}][index % 4].duplicate()
+	return [{"body": 5, "face": 0, "overall": 0, "hat": 2, "acc": 0, "kind": 3},
+			{"body": 0, "face": 0, "overall": 1, "hat": 1, "acc": 0, "kind": 3},
+			{"body": 3, "face": 0, "overall": 2, "hat": 3, "acc": 0, "kind": 3},
+			{"body": 2, "face": 0, "overall": 3, "hat": 6, "acc": 0, "kind": 3}][index % 4].duplicate()
 
 
 static func clean(raw: Variant) -> Dictionary:
@@ -149,8 +149,7 @@ func build(new_look: Dictionary) -> void:
 	# legs
 	_leg_l = _limb(_hips, Vector3(-0.2, 0.0, 0), pants, 0.19, 0.62, false)
 	_leg_r = _limb(_hips, Vector3(0.2, 0.0, 0), pants, 0.19, 0.62, false)
-	if int(look.kind) == 2:
-		_build_robot(skin)
+	_build_wolf(skin)
 	_mode = ""
 	_phase = 0.0
 	_last_yaw = rotation.y
@@ -227,6 +226,51 @@ func _build_robot(skin: Color) -> void:
 	_box(_torso, Vector3(0.18, 0.2, 0.1), Color(0.5, 0.35, 0.2), Vector3(0.3, -0.02, 0.2), Vector3(0, 0.6, 0))
 	_leg_l = _limb(_hips, Vector3(-0.17, 0.0, 0), steel.darkened(0.25), 0.13, 0.6, false)
 	_leg_r = _limb(_hips, Vector3(0.17, 0.0, 0), steel.darkened(0.25), 0.13, 0.6, false)
+
+
+## The wolf from assets/wolf: one solid mesh (no skeleton), so the whole body leans, bobs and squashes as one springy piece.
+func _build_wolf(skin: Color) -> void:
+	for child in _visual.get_children():
+		child.free()
+	_hips = Node3D.new()
+	_hips.position = Vector3(0, 0.7, 0)
+	_visual.add_child(_hips)
+	_torso = Node3D.new()
+	_hips.add_child(_torso)
+	_head = Node3D.new()
+	_head.position = Vector3(0, 1.0, 0)
+	_torso.add_child(_head)
+	_arm_l = Node3D.new()
+	_arm_r = Node3D.new()
+	_leg_l = Node3D.new()
+	_leg_r = Node3D.new()
+	_torso.add_child(_arm_l)
+	_torso.add_child(_arm_r)
+	_hips.add_child(_leg_l)
+	_hips.add_child(_leg_r)
+	var holder := Node3D.new()
+	var k := 2.0
+	holder.scale = Vector3.ONE * k
+	holder.position = Vector3(0, -0.7, 0)
+	holder.rotation.y = -PI / 2.0              # the model faces +X; the game faces +Z
+	_hips.add_child(holder)
+	var wolf: Node3D = (load("res://assets/wolf/wolf.fbx") as PackedScene).instantiate()
+	holder.add_child(wolf)
+	for extra in wolf.find_children("*", "Light3D", true, false) + wolf.find_children("*", "Camera3D", true, false):
+		extra.free()
+	var fur := skin.lerp(Color.WHITE, 0.3)
+	for mi in wolf.find_children("*", "MeshInstance3D", true, false):
+		var inst := mi as MeshInstance3D
+		var m := StandardMaterial3D.new()
+		m.albedo_color = fur
+		m.roughness = 0.85
+		inst.set_surface_override_material(0, m)
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var hat_holder := Node3D.new()
+	hat_holder.position = Vector3(0, -0.13, 0.05)
+	hat_holder.scale = Vector3.ONE * 0.6
+	_head.add_child(hat_holder)
+	_hat(hat_holder, int(look.hat), Color(0.85, 0.2, 0.2).lerp(skin, 0.5))
 
 
 ## A soft floppy arm: thick at the shoulder, tapering to the wrist, with a slight bend at the elbow and a hand with a thumb and fingers.
