@@ -484,6 +484,9 @@ static func make_item(kind: String) -> Node3D:
 			LP.prism(n, 10, 0.13, 0.13, 0.22, Color(0.85, 0.85, 0.88), Vector3(0, 0.11, 0))
 			LP.prism(n, 10, 0.1, 0.1, 0.02, Color(0.95, 0.8, 0.3), Vector3(0, 0.23, 0))
 			LP.prism(n, 10, 0.135, 0.135, 0.08, Color(0.98, 0.9, 0.55), Vector3(0, 0.12, 0))
+		"flapper":
+			LP.prism(n, 10, 0.08, 0.08, 0.03, Color(0.85, 0.15, 0.12), Vector3(0, 0.015, 0))
+			LP.box(n, Vector3(0.02, 0.14, 0.02), Color(0.85, 0.15, 0.12), Vector3(0, 0.1, 0))
 		"washer":
 			LP.prism(n, 10, 0.06, 0.06, 0.02, Color(0.15, 0.15, 0.17), Vector3(0, 0.01, 0))
 			LP.box(n, Vector3(0.18, 0.1, 0.12), Color(0.9, 0.9, 0.85), Vector3(0, 0.05, 0.12))

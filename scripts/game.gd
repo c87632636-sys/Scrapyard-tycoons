@@ -883,7 +883,7 @@ func _drop_room(id: int) -> void:
 
 # ------------------------------------------------------------------ repairing
 
-const SEQUENCES := {"leak": ["wrench"], "clog": ["plunger"], "burst": ["cutter", "pipes"], "boiler": ["wrench", "pressure"], "tap": ["wrench"], "radiator": ["key"], "paint": ["roller"]}
+const SEQUENCES := {"leak": ["wrench"], "clog": ["plunger"], "burst": ["cutter", "pipes"], "boiler": ["wrench", "pressure"], "tap": ["wrench"], "radiator": ["key"], "paint": ["roller"], "flush": ["wrench"], "blockage": ["plunger", "cutter"]}
 
 
 func _begin_fix(job_id: int, index: int) -> void:

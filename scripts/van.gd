@@ -50,6 +50,59 @@ static func _palette(colour: Color, stripe: Color) -> Dictionary:
 
 
 ## Vehicle bodies face +z, wheels rest on y = 0. `colour` is the paint, `stripe` the company stripe.
+## The back of the van stands open: doors swung wide, a pegboard of hand tools and a shelf of parts, like a real plumber's van.
+static func _tool_wall(root: Node3D, l2: float, hw: float, roof: float) -> void:
+	var back := -l2 - 0.03
+	var steel := Color(0.72, 0.74, 0.78)
+	var red := Color(0.85, 0.18, 0.14)
+	var yellow := Color(0.95, 0.78, 0.15)
+	var holder := Node3D.new()
+	holder.name = "tool_wall"
+	root.add_child(holder)
+	LP.box(holder, Vector3(width_of(hw) - 0.1, roof - 0.75, 0.05), Color(0.3, 0.32, 0.36), Vector3(0, (roof + 0.5) * 0.5, back))       # the open load space
+	LP.box(holder, Vector3(width_of(hw) - 0.3, 1.0, 0.04), Color(0.55, 0.42, 0.28), Vector3(0, 1.55, back - 0.05))                   # pegboard
+	for side: float in [-1.0, 1.0]:
+		LP.box(holder, Vector3(0.05, roof - 0.7, hw * 0.95), Color(0.92, 0.92, 0.9), Vector3(side * (hw + 0.14), (roof + 0.45) * 0.5, back - hw * 0.45), Vector3(0, side * 0.12, 0))
+	# hanging tools
+	LP.box(holder, Vector3(0.06, 0.5, 0.03), red, Vector3(-0.65, 1.55, back - 0.1))                          # pipe wrench handle
+	LP.box(holder, Vector3(0.16, 0.12, 0.04), red.darkened(0.1), Vector3(-0.65, 1.84, back - 0.1))
+	LP.box(holder, Vector3(0.05, 0.5, 0.03), steel, Vector3(-0.45, 1.55, back - 0.1))                         # adjustable spanner
+	LP.box(holder, Vector3(0.13, 0.1, 0.04), steel, Vector3(-0.45, 1.83, back - 0.1))
+	LP.box(holder, Vector3(0.04, 0.55, 0.03), Color(0.7, 0.5, 0.3), Vector3(-0.22, 1.5, back - 0.1))          # plunger
+	LP.prism(holder, 8, 0.12, 0.05, 0.1, red, Vector3(-0.22, 1.2, back - 0.1), Vector3(PI * 0.5, 0, 0))
+	LP.box(holder, Vector3(0.5, 0.04, 0.03), steel, Vector3(0.1, 1.85, back - 0.1))                           # hacksaw
+	LP.box(holder, Vector3(0.5, 0.03, 0.03), Color(0.2, 0.2, 0.22), Vector3(0.1, 1.68, back - 0.1))
+	LP.box(holder, Vector3(0.04, 0.2, 0.03), red, Vector3(-0.15, 1.76, back - 0.1))
+	LP.box(holder, Vector3(0.12, 0.2, 0.05), steel, Vector3(0.45, 1.8, back - 0.1))                           # pipe cutter
+	LP.prism(holder, 8, 0.05, 0.05, 0.03, Color(0.3, 0.3, 0.33), Vector3(0.45, 1.8, back - 0.14), Vector3(PI * 0.5, 0, 0))
+	LP.prism(holder, 8, 0.1, 0.1, 0.09, Color(0.92, 0.92, 0.9), Vector3(0.62, 1.5, back - 0.1), Vector3(PI * 0.5, 0, 0))   # PTFE tape
+	LP.prism(holder, 8, 0.1, 0.1, 0.09, Color(0.92, 0.92, 0.9), Vector3(0.62, 1.32, back - 0.1), Vector3(PI * 0.5, 0, 0))
+	LP.prism(holder, 8, 0.05, 0.05, 0.3, yellow, Vector3(0.3, 1.45, back - 0.1))                              # blow torch
+	LP.prism(holder, 8, 0.03, 0.03, 0.12, steel, Vector3(0.3, 1.66, back - 0.1))
+	LP.box(holder, Vector3(0.7, 0.08, 0.04), yellow, Vector3(-0.4, 1.12, back - 0.1))                         # spirit level
+	LP.prism(holder, 10, 0.19, 0.19, 0.08, Color(0.25, 0.27, 0.3), Vector3(0.05, 1.25, back - 0.1), Vector3(PI * 0.5, 0, 0))    # drain snake drum
+	# shelf with parts
+	LP.box(holder, Vector3(width_of(hw) - 0.3, 0.05, 0.4), Color(0.4, 0.4, 0.44), Vector3(0, 0.95, back - 0.2))
+	LP.box(holder, Vector3(0.55, 0.3, 0.3), red, Vector3(-0.5, 1.12, back - 0.22))                           # toolbox
+	LP.box(holder, Vector3(0.58, 0.04, 0.32), red.darkened(0.2), Vector3(-0.5, 1.28, back - 0.22))
+	LP.box(holder, Vector3(0.28, 0.04, 0.05), Color(0.15, 0.15, 0.17), Vector3(-0.5, 1.33, back - 0.22))
+	LP.prism(holder, 10, 0.13, 0.13, 0.22, Color(0.85, 0.85, 0.88), Vector3(0.0, 1.08, back - 0.22))        # paint tin
+	LP.prism(holder, 10, 0.1, 0.1, 0.02, yellow, Vector3(0.0, 1.2, back - 0.22))
+	LP.prism(holder, 8, 0.05, 0.05, 0.6, Color(0.85, 0.52, 0.28), Vector3(0.3, 1.05, back - 0.22), Vector3(0, 0, PI * 0.5))   # copper pipe
+	LP.prism(holder, 8, 0.06, 0.06, 0.6, Color(0.9, 0.9, 0.85), Vector3(0.3, 1.14, back - 0.22), Vector3(0, 0, PI * 0.5))     # PVC
+	LP.box(holder, Vector3(0.14, 0.1, 0.1), Color(0.8, 0.7, 0.3), Vector3(0.65, 1.03, back - 0.22))          # brass fittings
+	LP.box(holder, Vector3(0.14, 0.1, 0.1), Color(0.8, 0.7, 0.3), Vector3(0.65, 1.03, back - 0.35))
+	# a drawer unit below and a bucket
+	LP.box(holder, Vector3(width_of(hw) - 0.3, 0.38, 0.4), Color(0.28, 0.3, 0.34), Vector3(0, 0.7, back - 0.2))
+	for i in 2:
+		LP.box(holder, Vector3(0.5, 0.05, 0.02), steel, Vector3(-0.4 + i * 0.8, 0.72, back - 0.42))
+	LP.prism(holder, 10, 0.17, 0.2, 0.3, Color(0.2, 0.45, 0.85), Vector3(0.95, 0.65, back - 0.5))             # bucket
+
+
+static func width_of(hw: float) -> float:
+	return hw * 2.0
+
+
 static func build(kind: String, colour: Color, stripe := Color(0.1, 0.3, 0.75)) -> Dictionary:
 	var root := Node3D.new()
 	var wheels: Array[Node3D] = []
@@ -107,6 +160,8 @@ static func build(kind: String, colour: Color, stripe := Color(0.1, 0.3, 0.75)) 
 			for pi: Array in pipes:
 				s.disc(pi[0], Vector3(pi[1] * hw, roof + 0.25, -length * 0.06), Vector3.FORWARD, 0.055, length * 0.62, 12)
 			s.commit(root)
+			if kind == "van":
+				_tool_wall(root, l2, hw, roof)
 			var label_colour := stripe.lightened(0.0)
 			for side: float in [-1.0, 1.0]:
 				var text := Label3D.new()

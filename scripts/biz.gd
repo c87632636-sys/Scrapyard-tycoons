@@ -13,10 +13,12 @@ const FAULTS := {
 	"boiler": {"name": "Dead boiler", "base": 300, "tool": "wrench", "part": "valve", "valve": false, "where": "boiler", "size": 1.4},
 	"tap": {"name": "Dripping tap", "base": 95, "tool": "wrench", "part": "washer", "valve": true, "where": "sink", "size": 0.8},
 	"radiator": {"name": "Cold radiator", "base": 120, "tool": "key", "part": "", "valve": false, "where": "pipe", "size": 1.0},
+	"flush": {"name": "Running toilet", "base": 110, "tool": "wrench", "part": "flapper", "valve": true, "where": "toilet", "size": 0.8},
+	"blockage": {"name": "Deep blockage", "base": 220, "tool": "cutter", "part": "", "valve": false, "where": "sink", "size": 1.2},
 	"paint": {"name": "Damp-stained wall", "base": 140, "tool": "roller", "part": "paint", "valve": false, "where": "wall", "size": 1.1},
 }
-const FAULT_ORDER := ["leak", "clog", "burst", "boiler", "tap", "radiator", "paint"]
-const PART_NAMES := {"pipe": "Spare pipe", "valve": "Pressure valve", "washer": "Tap washer", "paint": "Tin of paint", "": ""}
+const FAULT_ORDER := ["leak", "clog", "burst", "boiler", "tap", "radiator", "paint", "flush", "blockage"]
+const PART_NAMES := {"pipe": "Spare pipe", "valve": "Pressure valve", "washer": "Tap washer", "paint": "Tin of paint", "flapper": "Toilet flapper", "": ""}
 
 const TOOLS := {
 	"wrench": {"name": "Wrench", "note": "A wider sweet spot when tightening", "cost": [700, 2000, 5200]},
@@ -90,9 +92,10 @@ func make_job(address_id: int, kind: String) -> Dictionary:
 			count = 2 + int(rng.randf() < 0.3 + lvl * 0.1)
 		_:
 			count = 2 + int(rng.randf() < 0.4 + lvl * 0.1) + int(lvl >= 3)
-	var pool: Array = ["leak", "clog", "tap", "paint", "radiator"]
+	var pool: Array = ["leak", "clog", "tap", "paint", "radiator", "flush"]
 	if lvl >= 1:
 		pool.append("burst")
+		pool.append("blockage")
 		pool.append("leak")
 		pool.append("paint")
 	if lvl >= 2:
