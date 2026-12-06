@@ -220,12 +220,12 @@ func _show_customise() -> void:
 	box.add_child(Ui.label("YOUR PLUMBER", 54, Color.WHITE, Ui.heading()))
 	_left(box.get_child(0))
 	var first: Button
-	var rows := [["face", "Face", 8], ["overall", "Overalls", 6], ["cap", "Cap", 2]]
+	var rows := Plumber.ROWS
 	for row: Array in rows:
 		var b := Ui.button("", Vector2(420, 52))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var key: String = row[0]
-		var refresh := func() -> void: b.text = "%s:  %d / %d" % [row[1], int(look[key]) + 1, int(row[2])]
+		var refresh := func() -> void: b.text = "%s:  %s" % [row[1], Plumber.choice_name(key, int(look[key]))]
 		refresh.call()
 		b.pressed.connect(func() -> void:
 			look[key] = (int(look[key]) + 1) % int(row[2])

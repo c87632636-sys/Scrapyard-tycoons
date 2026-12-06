@@ -24,8 +24,8 @@ func _initialize() -> void:
 		nodes.append(p)
 	var cam := Camera3D.new()
 	root.add_child(cam)
-	cam.fov = 34
-	cam.global_transform = Transform3D(Basis.looking_at(Vector3(0, -0.1, -1)), Vector3(0, 1.0, 6.5))
+	cam.fov = 36
+	cam.global_transform = Transform3D(Basis.looking_at(Vector3(0, -0.1, -1)), Vector3(0, 1.4, 9.5))
 	for k in 30:
 		for i in 4:
 			nodes[i].animate(0.05, 3.0 if i == 1 else (0.0 if i != 0 else 1.5))
