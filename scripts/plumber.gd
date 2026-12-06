@@ -87,16 +87,20 @@ func build(new_look: Dictionary) -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	_hips = Node3D.new()                       # the pivot everything bends around
-	_hips.position = Vector3(0, 0.85, 0)
+	_hips.position = Vector3(0, 0.7, 0)
 	_visual.add_child(_hips)
 	# torso: a fat bean
 	_torso = Node3D.new()
 	_hips.add_child(_torso)
 	var torso_colour := Color.html(outfit.top) if outfit.top != "" else skin
-	_capsule(_torso, 0.4, 1.05, torso_colour, Vector3(0, 0.45, 0))
+	# a pear: narrow shoulders, a big round bottom
+	_capsule(_torso, 0.3, 0.95, torso_colour, Vector3(0, 0.66, 0))
+	var seat := _sphere(_torso, 0.56, torso_colour, Vector3(0, 0.1, 0))
+	seat.scale = Vector3(1.0, 0.85, 0.92)
 	# the trousers or dungarees over the lower half
 	var pants := Color.html(outfit.pants)
-	_cylinder(_torso, 0.425, 0.425, 0.5, pants, Vector3(0, 0.12, 0))
+	var pants_seat := _sphere(_torso, 0.575, pants, Vector3(0, 0.05, 0))
+	pants_seat.scale = Vector3(1.0, 0.8, 0.92)
 	if outfit.top == "":
 		# bib with a pocket and two straps
 		_box(_torso, Vector3(0.5, 0.45, 0.12), pants, Vector3(0, 0.62, 0.3))
@@ -108,15 +112,16 @@ func build(new_look: Dictionary) -> void:
 		_box(_torso, Vector3(0.5, 0.06, 0.1), Color(0.15, 0.15, 0.18), Vector3(0, 0.1, 0.34))  # belt
 	# tool belt with pouches and a wrench
 	var leather := Color(0.4, 0.27, 0.16)
-	_cylinder(_torso, 0.445, 0.445, 0.09, leather, Vector3(0, 0.27, 0))
-	_box(_torso, Vector3(0.14, 0.04, 0.06), Color(0.85, 0.75, 0.3), Vector3(0, 0.27, 0.43))
+	_cylinder(_torso, 0.5, 0.5, 0.09, leather, Vector3(0, 0.3, 0))
+	_box(_torso, Vector3(0.14, 0.04, 0.06), Color(0.85, 0.75, 0.3), Vector3(0, 0.3, 0.5))
 	for side: float in [-1.0, 1.0]:
-		_box(_torso, Vector3(0.2, 0.2, 0.12), leather.lightened(0.1), Vector3(side * 0.34, 0.14, 0.3), Vector3(0, side * 0.7, 0))
-	_box(_torso, Vector3(0.06, 0.36, 0.05), Color(0.75, 0.77, 0.8), Vector3(0.3, 0.1, 0.4), Vector3(0, 0, 0.1))     # wrench handle
-	_box(_torso, Vector3(0.13, 0.08, 0.05), Color(0.75, 0.77, 0.8), Vector3(0.31, 0.3, 0.4), Vector3(0, 0, 0.1))
+		_box(_torso, Vector3(0.2, 0.2, 0.12), leather.lightened(0.1), Vector3(side * 0.46, 0.2, 0.3), Vector3(0, side * 0.9, 0))
+	_box(_torso, Vector3(0.06, 0.36, 0.05), Color(0.75, 0.77, 0.8), Vector3(0.3, 0.12, 0.5), Vector3(0, 0, 0.1))     # wrench handle
+	_box(_torso, Vector3(0.13, 0.08, 0.05), Color(0.75, 0.77, 0.8), Vector3(0.31, 0.32, 0.5), Vector3(0, 0, 0.1))
 	# head: a big round one
 	_head = Node3D.new()
-	_head.position = Vector3(0, 1.12, 0)
+	_head.position = Vector3(0, 1.2, 0)
+	_head.scale = Vector3.ONE * 0.82
 	_torso.add_child(_head)
 	var head := _sphere(_head, 0.46, skin, Vector3(0, 0.3, 0))
 	head.scale = Vector3(1.08, 1.0, 1.0)
@@ -127,11 +132,11 @@ func build(new_look: Dictionary) -> void:
 	_accessory(_head, int(look.acc), skin)
 	_hat(_head, int(look.hat), pants)
 	# arms: noodles that hang from the shoulders
-	_arm_l = _limb(_torso, Vector3(-0.5, 0.9, 0), skin if outfit.top == "" else torso_colour, 0.13, 0.78, true)
-	_arm_r = _limb(_torso, Vector3(0.5, 0.9, 0), skin if outfit.top == "" else torso_colour, 0.13, 0.78, true)
+	_arm_l = _limb(_torso, Vector3(-0.4, 1.08, 0), skin if outfit.top == "" else torso_colour, 0.1, 1.0, true)
+	_arm_r = _limb(_torso, Vector3(0.4, 1.08, 0), skin if outfit.top == "" else torso_colour, 0.1, 1.0, true)
 	# legs
-	_leg_l = _limb(_hips, Vector3(-0.2, 0.0, 0), pants, 0.17, 0.78, false)
-	_leg_r = _limb(_hips, Vector3(0.2, 0.0, 0), pants, 0.17, 0.78, false)
+	_leg_l = _limb(_hips, Vector3(-0.2, 0.0, 0), pants, 0.19, 0.62, false)
+	_leg_r = _limb(_hips, Vector3(0.2, 0.0, 0), pants, 0.19, 0.62, false)
 	_mode = ""
 	_phase = 0.0
 	_last_yaw = rotation.y
@@ -149,8 +154,8 @@ func _limb(parent: Node3D, pos: Vector3, colour: Color, radius: float, length: f
 		_sphere(pivot, radius * 1.3, Color(0.9, 0.78, 0.45), Vector3(0, -length + 0.02, 0))      # work glove
 		_cylinder(pivot, radius * 1.1, radius * 1.1, 0.07, Color(0.9, 0.78, 0.45).darkened(0.15), Vector3(0, -length + 0.14, 0))
 	else:
-		_box(pivot, Vector3(0.3, 0.17, 0.46), Color(0.32, 0.22, 0.15), Vector3(0, -length + 0.02, 0.09))    # boot
-		_box(pivot, Vector3(0.3, 0.05, 0.48), Color(0.12, 0.12, 0.13), Vector3(0, -length - 0.07, 0.09))
+		_box(pivot, Vector3(0.4, 0.24, 0.62), Color(0.32, 0.22, 0.15), Vector3(0, -length + 0.02, 0.14))    # boot
+		_box(pivot, Vector3(0.4, 0.06, 0.64), Color(0.12, 0.12, 0.13), Vector3(0, -length - 0.1, 0.14))
 	return pivot
 
 
@@ -356,7 +361,7 @@ func animate(delta: float, speed: float) -> void:
 	_head_lag += _head_v * delta
 	_hips.rotation = Vector3(_lean.x, 0, _lean.y)
 	_head.rotation = Vector3(_head_lag.x + sin(_t * 2.1) * 0.02, sin(_t * 0.9) * 0.05 * (1.0 - moving), _head_lag.y)
-	_hips.position.y = 0.85 + bounce * 2.0 + idle - (0.4 if sitting else 0.0)
+	_hips.position.y = 0.7 + bounce * 2.0 + idle - (0.4 if sitting else 0.0)
 	_torso.scale = Vector3(1.0 + bounce * 0.4, 1.0 - bounce * 0.5 + idle, 1.0 + bounce * 0.4)
 	if sitting:
 		_leg_l.rotation = Vector3(-1.45, 0.12, 0)
