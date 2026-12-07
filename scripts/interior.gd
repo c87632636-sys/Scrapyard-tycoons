@@ -216,7 +216,7 @@ static func _wall(batch: Batch, solids: Solids, group: String, along_x: bool, c:
 				var fs := Vector3(0.1, top - sill, ft) if along_x else Vector3(ft, top - sill, 0.1)
 				batch.box(fs, Vector3(e, (sill + top) * 0.5, c) if along_x else Vector3(c, (sill + top) * 0.5, e), white)
 			var pane := Vector3(len_, top - sill, th * 0.2) if along_x else Vector3(th * 0.2, top - sill, len_)
-			batch.box(pane, Vector3(mid, (sill + top) * 0.5, c) if along_x else Vector3(c, (sill + top) * 0.5, mid), Color(0.74, 0.88, 1.0))
+			batch.box(pane, Vector3(mid, (sill + top) * 0.5, c) if along_x else Vector3(c, (sill + top) * 0.5, mid), Color(0.55, 0.72, 0.9))
 			var mullion := Vector3(0.07, top - sill, 0.08) if along_x else Vector3(0.08, top - sill, 0.07)
 			batch.box(mullion, Vector3(mid, (sill + top) * 0.5, c) if along_x else Vector3(c, (sill + top) * 0.5, mid), white)
 		# collision: everything but real doorways
@@ -325,13 +325,21 @@ static func _decorate(root: Node3D, solids: Solids, group: String, origin: Vecto
 	_put(root, solids, group, origin, F % "cabinet_small_decorated", Vector2(3.0, 0.9), -90.0)
 	_put(root, solids, group, origin, F % "pictureframe_large_A", Vector2(-4.0, -0.25), 180.0, false, 1.8)
 	_put(root, solids, group, origin, F % "pictureframe_medium", Vector2(-8.85, 3.2), 90.0, false, 1.7)
-	# kitchen: fridge, stove with a hood, table and two chairs (the sink is the fixture on the back wall)
-	_put(root, solids, group, origin, K % "fridge_B", Vector2(-2.2, -6.3), 0.0)
-	_put(root, solids, group, origin, K % "stove_single", Vector2(1.9, -6.3), 0.0)
-	_put(root, solids, group, origin, K % "extractorhood", Vector2(1.9, -6.5), 0.0, false, 2.2)
-	_put(root, solids, group, origin, K % "kitchentable_A", Vector2(0.2, -2.9))
-	_put(root, solids, group, origin, K % "chair_A", Vector2(-1.1, -2.9), 90.0)
-	_put(root, solids, group, origin, K % "chair_B", Vector2(1.5, -2.9), -90.0)
+	# kitchen: a proper run of units along the back wall, scaled up to real worktop height (0.9 m)
+	_put(root, solids, group, origin, K % "fridge_B", Vector2(-2.3, -6.2), 0.0, true, 0.0, 1.25)
+	_put(root, solids, group, origin, K % "stove_single", Vector2(1.9, -6.15), 0.0, true, 0.0, 1.3)
+	_put(root, solids, group, origin, K % "extractorhood", Vector2(1.9, -6.45), 0.0, false, 0.0, 1.3)
+	_put(root, solids, group, origin, K % "kitchencabinet", Vector2(3.0, -6.55), 0.0, false, 0.0, 1.0)
+	_put(root, solids, group, origin, K % "kitchencabinet", Vector2(-2.3, -6.55), 0.0, false, 0.45, 1.0)
+	_put(root, solids, group, origin, K % "dishrack", Vector2(-1.25, -6.45), 0.0, false, 0.96, 0.55)
+	_put(root, solids, group, origin, K % "plate", Vector2(-1.25, -6.45), 0.0, false, 1.0, 0.6)
+	_put(root, solids, group, origin, K % "jar_A_medium", Vector2(0.8, -6.6), 0.0, false, 0.95, 1.0)
+	_put(root, solids, group, origin, K % "jar_C_medium", Vector2(0.55, -6.6), 0.0, false, 0.95, 1.0)
+	_put(root, solids, group, origin, K % "pot_A", Vector2(1.9, -6.2), 0.0, false, 1.0, 1.0)
+	_put(root, solids, group, origin, K % "kitchentable_A", Vector2(0.2, -2.9), 0.0, true, 0.0, 1.0)
+	_put(root, solids, group, origin, K % "chair_A", Vector2(-1.2, -2.9), 90.0, true, 0.0, 1.2)
+	_put(root, solids, group, origin, K % "chair_B", Vector2(1.6, -2.9), -90.0, true, 0.0, 1.2)
+	_put(root, solids, group, origin, K % "bowl", Vector2(0.2, -2.9), 0.0, false, 0.5, 0.8)
 	# bedroom: double bed, bedside lamp, wardrobe, rug
 	_put(root, solids, group, origin, F % "rug_rectangle_stripes_B", Vector2(6.3, -3.2), 0.0, false, -0.05, 1.4)
 	_put(root, solids, group, origin, F % pick.call(["bed_double_A", "bed_double_B"]), Vector2(6.3, -5.6), 0.0)
@@ -508,9 +516,9 @@ static func set_open(c: Dictionary, open: bool) -> void:
 
 
 static func _sink(batch: Batch, solids: Solids, group: String, origin: Vector3, p: Vector2) -> void:
-	var steel := Color(0.78, 0.8, 0.84)
-	var top := Color(0.35, 0.33, 0.32) if p.y < -5.0 and p.x > -2.0 else Color(0.9, 0.9, 0.88)
-	var bowl := Color(0.72, 0.74, 0.78) if p.y < -5.0 and p.x > -2.0 else Color(0.96, 0.97, 0.98)
+	var steel := Color(0.45, 0.48, 0.54)
+	var top := Color(0.55, 0.42, 0.3) if p.y < -5.0 and p.x > -2.0 else Color(0.9, 0.9, 0.88)
+	var bowl := Color(0.82, 0.84, 0.88) if p.y < -5.0 and p.x > -2.0 else Color(0.96, 0.97, 0.98)
 	var hole_z := p.y - 0.03
 	# worktop with a real hole for the bowl
 	batch.box(Vector3(0.95, 0.06, 1.1), Vector3(p.x - 0.925, 0.92, p.y), top)
@@ -526,9 +534,10 @@ static func _sink(batch: Batch, solids: Solids, group: String, origin: Vector3, 
 	batch.box(Vector3(0.1, 0.01, 0.1), Vector3(p.x, 0.74, hole_z), Color(0.15, 0.15, 0.17))
 	# mixer tap: base, neck, arched spout, nozzle and two levers
 	batch.prism(8, 0.07, 0.06, 0.06, Vector3(p.x, 0.98, p.y - 0.38), steel)
-	batch.box(Vector3(0.06, 0.3, 0.06), Vector3(p.x, 1.14, p.y - 0.38), steel)
-	batch.box(Vector3(0.06, 0.06, 0.3), Vector3(p.x, 1.31, p.y - 0.24), steel)
-	batch.box(Vector3(0.06, 0.1, 0.06), Vector3(p.x, 1.26, p.y - 0.1), steel)
+	batch.prism(10, 0.05, 0.04, 0.34, Vector3(p.x, 1.14, p.y - 0.38), steel)
+	batch.prism(10, 0.06, 0.06, 0.07, Vector3(p.x, 1.32, p.y - 0.38), steel)
+	batch.box(Vector3(0.08, 0.08, 0.34), Vector3(p.x, 1.34, p.y - 0.22), steel)
+	batch.prism(10, 0.05, 0.04, 0.14, Vector3(p.x, 1.28, p.y - 0.09), steel)
 	for sx: float in [-1.0, 1.0]:
 		batch.box(Vector3(0.2, 0.04, 0.05), Vector3(p.x + sx * 0.2, 1.0, p.y - 0.38), steel)
 		batch.box(Vector3(0.05, 0.05, 0.05), Vector3(p.x + sx * 0.3, 1.03, p.y - 0.38), Color(0.9, 0.2, 0.2) if sx < 0.0 else Color(0.2, 0.45, 0.9))
