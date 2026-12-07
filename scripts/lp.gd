@@ -15,15 +15,29 @@ const TEX_SIZE := {"brick": 4.0, "plaster": 3.0, "roof": 3.0, "asphalt": 6.0, "c
 static var textured := false
 
 
+## Real CC0 PBR scans (ambientCG): name -> [folder set, metres per tile].
+const PBR := {"pbr_floor": ["WoodFloor010", 2.2], "pbr_tile": ["Marble001", 1.6], "pbr_brick": ["Bricks012", 3.0], "pbr_road": ["Asphalt009", 5.0],
+		"pbr_pave": ["PavingStones014", 3.0], "pbr_roof": ["RoofingTiles011A", 3.0], "pbr_plaster": ["Plaster003", 2.5], "pbr_lawn": ["Grass005", 4.0],
+		"pbr_carpet": ["Carpet012", 2.0], "pbr_concrete": ["Concrete012", 3.0]}
+
+
 static func mat(colour: Color, glow := 0.0, rough := 0.9, tex_ := "") -> StandardMaterial3D:
-	var tex := tex_ if (textured or tex_.begins_with("ph_")) else ""
+	var tex := tex_ if (textured or tex_.begins_with("ph_") or tex_.begins_with("pbr_")) else ""
 	var key := "%s %.2f %.2f %s" % [colour.to_html(true), glow, rough, tex]
 	if not _mats.has(key):
 		var m := StandardMaterial3D.new()
 		m.albedo_color = colour
 		m.roughness = rough
 		if tex != "":
-			if tex.begins_with("ph_"):      # Poly Haven scans shipped with the project
+			if tex.begins_with("pbr_"):
+				var set_: String = PBR[tex][0]
+				var base := "res://assets/tex/%s_1K-PNG_" % set_
+				m.albedo_texture = load(base + "Color.ktx2")
+				m.normal_enabled = true
+				m.normal_texture = load(base + "NormalGL.ktx2")
+				m.normal_scale = 0.8
+				m.albedo_color = colour.lerp(Color.WHITE, 0.3 if tex == "pbr_plaster" else 0.7)
+			elif tex.begins_with("ph_"):      # Poly Haven scans shipped with the project
 				m.albedo_texture = load("res://assets/scene/%s_diff.jpg" % tex.trim_prefix("ph_"))
 				m.normal_enabled = true
 				m.normal_texture = load("res://assets/scene/%s_nor.jpg" % tex.trim_prefix("ph_"))
@@ -37,8 +51,8 @@ static func mat(colour: Color, glow := 0.0, rough := 0.9, tex_ := "") -> Standar
 			m.metallic_specular = 0.05
 			m.uv1_triplanar = true
 			m.uv1_world_triplanar = true
-			m.uv1_scale = Vector3.ONE / float(TEX_SIZE.get(tex, 3.0))
-			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			m.uv1_scale = Vector3.ONE / float(PBR[tex][1] if tex.begins_with("pbr_") else TEX_SIZE.get(tex, 3.0))
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		m.metallic_specular = 0.25
 		if colour.a < 1.0:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

@@ -71,7 +71,9 @@ func build(parent: Node3D, new_seed: int) -> void:
 
 func _ground(b: Batch) -> void:
 	var size := extent() * 2.0 + 400.0
-	b.box(Vector3(size, 0.2, size), Vector3(0, -0.1, 0), Color(0.5, 0.74, 0.3))
+	b.tex = "pbr_lawn"
+	b.box(Vector3(size, 0.2, size), Vector3(0, -0.1, 0), Color(0.62, 0.8, 0.45))
+	b.tex = "pbr_road"
 	var reach := (HALF + 1) * CELL + 20.0
 	var asphalt := Color(0.3, 0.31, 0.36)
 	var white := Color(0.96, 0.96, 0.94)
@@ -112,10 +114,12 @@ func _ground(b: Batch) -> void:
 	for bx in range(-HALF, HALF + 1):
 		for bz in range(-HALF, HALF + 1):
 			var c := Vector3(bx * CELL, 0, bz * CELL)
-			b.box(Vector3(BLOCK, 0.14, BLOCK), c + Vector3(0, 0.07, 0), Color(0.78, 0.77, 0.74))
-			b.box(Vector3(BLOCK + 0.5, 0.1, BLOCK + 0.5), c + Vector3(0, 0.05, 0), Color(0.6, 0.6, 0.6))
+			b.tex = "pbr_pave"
+			b.box(Vector3(BLOCK, 0.14, BLOCK), c + Vector3(0, 0.07, 0), Color(0.85, 0.84, 0.8))
 			b.tex = ""
-			b.box(Vector3(BLOCK - 7.0, 0.04, BLOCK - 7.0), c + Vector3(0, 0.16, 0), Color(0.5, 0.74, 0.3))
+			b.box(Vector3(BLOCK + 0.5, 0.1, BLOCK + 0.5), c + Vector3(0, 0.05, 0), Color(0.6, 0.6, 0.6))
+			b.tex = "pbr_lawn"
+			b.box(Vector3(BLOCK - 7.0, 0.04, BLOCK - 7.0), c + Vector3(0, 0.16, 0), Color(0.62, 0.8, 0.45))
 			b.tex = ""
 	b.tex = ""
 
@@ -263,13 +267,15 @@ func _lamps(_detail: Batch) -> void:
 
 func _depot(centre: Vector3, walls: Batch, roofs: Batch, detail: Batch) -> void:
 	# a yard with a long garage on the north side; the van parks in front of it
-	walls.tex = "asphalt"
+	walls.tex = "pbr_road"
 	walls.box(Vector3(BLOCK - 6.0, 0.04, BLOCK - 6.0), centre + Vector3(0, 0.2, 0), Color(0.55, 0.55, 0.57))
-	walls.tex = "plaster"
+	walls.tex = "pbr_plaster"
 	var gz := centre.z - 18.0
 	walls.box(Vector3(34, 6.0, 14), Vector3(centre.x, 3.2, gz), Color(0.9, 0.9, 0.86))
 	walls.tex = ""
-	roofs.box(Vector3(35, 0.6, 15), Vector3(centre.x, 6.5, gz), Color(0.2, 0.35, 0.65))
+	roofs.tex = "pbr_roof"
+	roofs.box(Vector3(35, 0.6, 15), Vector3(centre.x, 6.5, gz), Color(0.8, 0.5, 0.45))
+	roofs.tex = ""
 	for i in 3:
 		detail.box(Vector3(7.0, 4.6, 0.3), Vector3(centre.x - 10.0 + i * 10.0, 2.5, gz + 7.05), Color(0.25, 0.4, 0.75))
 		for s in 4:
@@ -295,9 +301,9 @@ func _depot(centre: Vector3, walls: Batch, roofs: Batch, detail: Batch) -> void:
 
 
 func _hardware(centre: Vector3, walls: Batch, roofs: Batch, detail: Batch) -> void:
-	walls.tex = "asphalt"
+	walls.tex = "pbr_road"
 	walls.box(Vector3(BLOCK - 6.0, 0.04, BLOCK - 6.0), centre + Vector3(0, 0.2, 0), Color(0.62, 0.62, 0.6))
-	walls.tex = "plaster"
+	walls.tex = "pbr_plaster"
 	var shop_z := centre.z - 10.0
 	walls.box(Vector3(36, 7.0, 18), Vector3(centre.x, 3.7, shop_z), Color(0.9, 0.55, 0.15))
 	walls.tex = ""

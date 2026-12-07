@@ -34,3 +34,6 @@ Credits: Rocketbox Avatar Library (Microsoft, MIT); fonts under the SIL OFL.
 
 ## Character model
 `assets/wolf/wolf.fbx` is the playable character. It was supplied by the project owner (an AI-generated mesh, Tripo); its licence is unknown, so check it before any public release. `assets/robot/robot.fbx` is also user-supplied, licence unknown, and no longer used.
+
+## Textures
+`assets/tex/*.ktx2` are CC0 PBR scans from ambientCG (Asphalt009, Bricks012, Carpet012, Concrete012, Grass005, Marble001, PavingStones014, Plaster003, RoofingTiles011A, WoodFloor010), fetched from the Papyszoo/CC0-Public-Domain-Textures mirror on GitHub.

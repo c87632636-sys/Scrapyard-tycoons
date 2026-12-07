@@ -196,7 +196,9 @@ static func _wall(batch: Batch, solids: Solids, group: String, along_x: bool, c:
 				var colour := lo if side == 0 else hi
 				var size := Vector3(len_, y1 - y0, th * 0.5) if along_x else Vector3(th * 0.5, y1 - y0, len_)
 				var pos := Vector3(mid, (y0 + y1) * 0.5, c + off) if along_x else Vector3(c + off, (y0 + y1) * 0.5, mid)
+				batch.tex = "pbr_brick" if colour == OUTSIDE else "pbr_plaster"
 				batch.box(size, pos, colour)
+				batch.tex = ""
 		# skirting boards on the full-height pieces and a frame round every window
 		if sill <= 0.0 and top >= H:
 			for side in 2:
@@ -223,25 +225,11 @@ static func _wall(batch: Batch, solids: Solids, group: String, along_x: bool, c:
 			solids.add(box, group)
 
 
-static func _floor(batch: Batch, room: Rect2, colour: Color, plank := false, rng: RandomNumberGenerator = null, checker := 0.0, colour2 := Color.WHITE) -> void:
+static func _floor(batch: Batch, room: Rect2, colour: Color, plank := false, _rng: RandomNumberGenerator = null, checker := 0.0, _colour2 := Color.WHITE) -> void:
 	var c := room.get_center()
-	batch.box(Vector3(room.size.x, 0.03, room.size.y), Vector3(c.x, 0.095, c.y), colour.darkened(0.35) if plank else colour)
-	if plank:
-		var x := room.position.x + 0.03
-		while x < room.end.x - 0.05:
-			var w := minf(0.56, room.end.x - x - 0.03)
-			var tone := 0.88 + rng.randf() * 0.24
-			batch.box(Vector3(w, 0.03, room.size.y - 0.04), Vector3(x + w * 0.5, 0.105, c.y), Color(colour.r * tone, colour.g * tone, colour.b * tone))
-			x += w + 0.04
-	elif checker > 0.0:
-		var nx := int(ceil(room.size.x / checker))
-		var nz := int(ceil(room.size.y / checker))
-		for i in nx:
-			for j in nz:
-				if (i + j) % 2 == 0:
-					var w := minf(checker, room.end.x - (room.position.x + i * checker))
-					var d := minf(checker, room.end.y - (room.position.y + j * checker))
-					batch.box(Vector3(w, 0.03, d), Vector3(room.position.x + i * checker + w * 0.5, 0.105, room.position.y + j * checker + d * 0.5), colour2)
+	batch.tex = "pbr_floor" if plank else ("pbr_tile" if checker > 0.0 else "pbr_concrete")
+	batch.box(Vector3(room.size.x, 0.03, room.size.y), Vector3(c.x, 0.095, c.y), Color(0.95, 0.9, 0.85) if plank else (Color.WHITE if checker > 0.0 else colour))
+	batch.tex = ""
 
 
 static func _shell(batch: Batch, solids: Solids, group: String, rng: RandomNumberGenerator) -> void:

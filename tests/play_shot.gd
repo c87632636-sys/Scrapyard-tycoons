@@ -10,9 +10,9 @@ func _initialize() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	await snap("menu", 4)
+	await snap("menu", 2)
 	main._new_game()
-	await snap("street", 20)
+	await snap("street", 5)
 	var g: Game = main.game
 	print("JOBS ", g.biz.jobs.size(), " avatars ", g.avatars.size(), " traffic ", g.traffic.size())
 	var job: Dictionary = g.biz.jobs[0]
@@ -21,9 +21,9 @@ func _initialize() -> void:
 	a.pos = (addr.door as Vector3) + (addr.face as Vector3) * 2.0
 	a.pos.y = g.ground_y(a.pos)
 	g.cam_yaw = atan2(float(addr.face.x), float(addr.face.z)) + PI
-	await snap("door", 15)
+	await snap("door", 4)
 	print("PROMPT ", g.prompt())
 	g._enter_room(int(job.id))
-	await snap("room", 30)
+	await snap("room", 5)
 	print("ROOM ", g.rooms.keys())
 	quit()
