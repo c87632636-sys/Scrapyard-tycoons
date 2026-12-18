@@ -94,7 +94,15 @@ func reload_graph() -> void:
 		var point_pos:= astar.get_point_position(point_idx)
 		var road_lane: RoadLane = endpoints_dict[point_idx]
 		if point_pos == road_lane.to_global(road_lane.curve.get_point_position(0)):
-			var overlapping_indices:= endpoints_dict.keys().filter(func(i): var other_point_pos:= astar.get_point_position(i) var other_lane: RoadLane = endpoints_dict[i] var other_lane_end_pos:= other_lane.to_global(other_lane.curve.get_point_position(other_lane.curve.point_count - 1)) if other_point_pos != other_lane_end_pos: return false return other_point_pos.distance_squared_to(point_pos) < lane_connection_distance_squared)
+			var overlapping_indices:= endpoints_dict.keys().filter(func(i):
+				var other_point_pos:= astar.get_point_position(i)
+				var other_lane: RoadLane = endpoints_dict[i]
+				var other_lane_end_pos:= other_lane.to_global(
+					other_lane.curve.get_point_position(other_lane.curve.point_count - 1)
+				)
+				if other_point_pos != other_lane_end_pos:
+					return false
+				return other_point_pos.distance_squared_to(point_pos) < lane_connection_distance_squared)
 			for overlapping_index in overlapping_indices:
 				astar.connect_points(overlapping_index, point_idx, false)
 	prints(str(astar.get_point_count()), "points in AStar3D graph")

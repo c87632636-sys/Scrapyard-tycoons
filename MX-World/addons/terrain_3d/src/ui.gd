@@ -83,7 +83,8 @@ func _enter_tree() -> void:
 	editor_decal_timer = Timer.new()
 	editor_decal_timer.wait_time = 0.5
 	editor_decal_timer.one_shot = true
-	editor_decal_timer.timeout.connect(func(): get_tree().create_tween().tween_property(self, "editor_decal_fade", 0.0, 0.15))
+	editor_decal_timer.timeout.connect(func():
+		get_tree().create_tween().tween_property(self, "editor_decal_fade", 0.0, 0.15))
 	add_child(editor_decal_timer)
 func _ready() -> void:
 	var img: Image = Image.load_from_file(RING1)

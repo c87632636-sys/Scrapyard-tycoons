@@ -326,10 +326,12 @@ func _forward_3d_gui_input(p_camera: Camera3D, p_event: InputEvent) -> int:
 	if p_event is InputEventKey:
 		if p_event.keycode == KEY_G and p_event.is_echo() == false and p_event.pressed:
 			captured_event = true
-			_show_brush_editor_overlay(HT_Brush.MIN_SIZE_FOR_SLIDERS, HT_Brush.MAX_SIZE_FOR_SLIDERS, Color.LIGHT_GREEN, _terrain_painter.get_brush_size(), "Brush Size", func on_value_changed(value): _terrain_painter.set_brush_size(value))
+			_show_brush_editor_overlay(HT_Brush.MIN_SIZE_FOR_SLIDERS, HT_Brush.MAX_SIZE_FOR_SLIDERS, Color.LIGHT_GREEN, _terrain_painter.get_brush_size(), "Brush Size", func on_value_changed(value):
+				_terrain_painter.set_brush_size(value))
 		elif p_event.keycode == KEY_H and p_event.is_echo() == false and p_event.pressed:
 			captured_event = true
-			_show_brush_editor_overlay(HT_Brush.MIN_OPACITY_FOR_SLIDERS, HT_Brush.MAX_OPACITY_FOR_SLIDERS, Color.LIGHT_CORAL, _terrain_painter.get_opacity() * 100, "Brush Opacity", func on_value_changed(value): _terrain_painter.set_opacity(value / 100.0))
+			_show_brush_editor_overlay(HT_Brush.MIN_OPACITY_FOR_SLIDERS, HT_Brush.MAX_OPACITY_FOR_SLIDERS, Color.LIGHT_CORAL, _terrain_painter.get_opacity() * 100, "Brush Opacity", func on_value_changed(value):
+				_terrain_painter.set_opacity(value / 100.0))
 	if p_event is InputEventMouseButton:
 		var mb = p_event
 		if mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT:
@@ -576,8 +578,11 @@ func _show_brush_editor_overlay(min_size: float, max_size: float, widget_color: 
 	selector.apply_dpi_scale(get_editor_interface().get_editor_scale())
 	selector.setup_start_position(_editor_viewport.get_global_mouse_position(), initial_value)
 	_overlay_selector = selector
-	selector.on_value_selected.connect(func f(value): on_value_selected.call(value) _remove_overlay_selector())
-	selector.on_cancel.connect(func f(): _remove_overlay_selector())
+	selector.on_value_selected.connect(func f(value):
+		on_value_selected.call(value)
+		_remove_overlay_selector())
+	selector.on_cancel.connect(func f():
+		_remove_overlay_selector())
 func _remove_overlay_selector():
 	if _overlay_selector != null:
 		_overlay_selector.queue_free()

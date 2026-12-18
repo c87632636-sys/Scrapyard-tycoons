@@ -184,4 +184,11 @@ func _sort_edges_clockwise() -> void:
 	var origin = plane.project(self.position)
 	var angle_zero: Vector3 = plane.project(self.position + self.transform.basis.x) - origin
 	angle_zero = angle_zero.normalized()
-	edge_points.sort_custom(func(a, b): var projected_oa = plane.project(a.position) - origin var projected_ob = plane.project(b.position) - origin projected_oa = projected_oa.normalized() projected_ob = projected_ob.normalized() var angle_a = angle_zero.signed_angle_to(projected_oa, axis) var angle_b = angle_zero.signed_angle_to(projected_ob, axis) return angle_a - angle_b > 0)
+	edge_points.sort_custom(func(a, b):
+		var projected_oa = plane.project(a.position) - origin
+		var projected_ob = plane.project(b.position) - origin
+		projected_oa = projected_oa.normalized()
+		projected_ob = projected_ob.normalized()
+		var angle_a = angle_zero.signed_angle_to(projected_oa, axis)
+		var angle_b = angle_zero.signed_angle_to(projected_ob, axis)
+		return angle_a - angle_b > 0)

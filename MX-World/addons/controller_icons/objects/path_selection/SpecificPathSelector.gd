@@ -82,7 +82,15 @@ func create_icon(category: String, path: String):
 	var icon:= ControllerIcons_Icon.new(map_category, icon_path)
 	button_nodes[map_category][filename] = icon
 	n_assets_container.add_child(icon.button)
-	icon.button.pressed.connect(func(): if _last_pressed_icon == icon: if Time.get_ticks_msec() < _last_pressed_timestamp: done.emit() else: _last_pressed_timestamp = Time.get_ticks_msec() + 1000 else: _last_pressed_icon = icon _last_pressed_timestamp = Time.get_ticks_msec() + 1000)
+	icon.button.pressed.connect(func():
+		if _last_pressed_icon == icon:
+			if Time.get_ticks_msec() < _last_pressed_timestamp:
+				done.emit()
+			else:
+				_last_pressed_timestamp = Time.get_ticks_msec() + 1000
+		else:
+			_last_pressed_icon = icon
+			_last_pressed_timestamp = Time.get_ticks_msec() + 1000)
 func get_icon_path() -> String:
 	var button:= ControllerIcons_Icon.group.get_pressed_button()
 	if button:

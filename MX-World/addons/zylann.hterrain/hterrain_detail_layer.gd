@@ -167,11 +167,13 @@ func _get(key: StringName):
 	if key_str.begins_with("shader_params/"):
 		var param_name = key_str.substr(len("shader_params/"))
 		return get_shader_param(param_name)
+	return null
 func _set(key: StringName, v):
 	var key_str:= String(key)
 	if key_str.begins_with("shader_params/"):
 		var param_name = key_str.substr(len("shader_params/"))
 		set_shader_param(param_name, v)
+	return false
 func get_shader_param(param_name: String):
 	return HT_Util.get_shader_material_parameter(_material, param_name)
 func set_shader_param(param_name: String, v):

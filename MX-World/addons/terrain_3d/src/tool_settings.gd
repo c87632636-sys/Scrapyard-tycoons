@@ -102,7 +102,16 @@ func create_submenu(p_parent: Control, p_button_name: String, p_layout: Layout, 
 	if p_hover_pop:
 		menu_button.mouse_entered.connect(_on_show_submenu.bind(true, menu_button))
 	submenu.mouse_entered.connect(func(): submenu.set_meta("mouse_entered", true))
-	submenu.mouse_exited.connect(func(): var focused_element: Control = submenu.gui_get_focus_owner() if not focused_element is LineEdit: _on_show_submenu(false, menu_button) submenu.set_meta("mouse_entered", false) return focused_element.focus_exited.connect(func(): if not submenu.get_meta("mouse_entered"): _on_show_submenu(false, menu_button) submenu.set_meta("mouse_entered", false)))
+	submenu.mouse_exited.connect(func():
+		var focused_element: Control = submenu.gui_get_focus_owner()
+		if not focused_element is LineEdit:
+			_on_show_submenu(false, menu_button)
+			submenu.set_meta("mouse_entered", false)
+			return
+		focused_element.focus_exited.connect(func():
+			if not submenu.get_meta("mouse_entered"):
+				_on_show_submenu(false, menu_button)
+				submenu.set_meta("mouse_entered", false)))
 	var sublist: Container
 	match (p_layout):
 		Layout.GRID:
@@ -248,7 +257,8 @@ func add_setting(p_args: Dictionary) -> void:
 			var checkbox:= CheckBox.new()
 			if ! (p_flags & NO_SAVE):
 				checkbox.set_pressed_no_signal(plugin.get_setting(ES_TOOL_SETTINGS + p_name, p_default))
-				checkbox.toggled.connect( (func(value, path): plugin.set_setting(path, value)).bind(ES_TOOL_SETTINGS + p_name))
+				checkbox.toggled.connect( (func(value, path):
+					plugin.set_setting(path, value)).bind(ES_TOOL_SETTINGS + p_name))
 			else:
 				checkbox.set_pressed_no_signal(p_default)
 			checkbox.pressed.connect(_on_setting_changed)
@@ -261,7 +271,8 @@ func add_setting(p_args: Dictionary) -> void:
 			picker.get_picker().set_color_mode(ColorPicker.MODE_HSV)
 			if ! (p_flags & NO_SAVE):
 				picker.set_pick_color(plugin.get_setting(ES_TOOL_SETTINGS + p_name, p_default))
-				picker.color_changed.connect( (func(value, path): plugin.set_setting(path, value)).bind(ES_TOOL_SETTINGS + p_name))
+				picker.color_changed.connect( (func(value, path):
+					plugin.set_setting(path, value)).bind(ES_TOOL_SETTINGS + p_name))
 			else:
 				picker.set_pick_color(p_default)
 			picker.color_changed.connect(_on_setting_changed)
@@ -330,7 +341,8 @@ func add_setting(p_args: Dictionary) -> void:
 			slider.set_custom_minimum_size(Vector2(50, 10))
 			if ! (p_flags & NO_SAVE):
 				slider.set_value(plugin.get_setting(ES_TOOL_SETTINGS + p_name, p_default))
-				slider.value_changed.connect( (func(value, path): plugin.set_setting(path, value)).bind(ES_TOOL_SETTINGS + p_name))
+				slider.value_changed.connect( (func(value, path):
+					plugin.set_setting(path, value)).bind(ES_TOOL_SETTINGS + p_name))
 			else:
 				slider.set_value(p_default)
 	control.name = p_name.to_pascal_case()

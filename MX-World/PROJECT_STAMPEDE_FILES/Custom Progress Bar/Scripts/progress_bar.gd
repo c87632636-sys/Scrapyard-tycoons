@@ -108,7 +108,9 @@ func _on_transition_complete():
 	if continuous_effect_active and current_fill == target_fill:
 		var cleanup_timer = create_tween()
 		cleanup_timer.tween_interval(0.1)
-		cleanup_timer.tween_callback(func(): if not is_transitioning: continuous_effect_active = false)
+		cleanup_timer.tween_callback(func():
+			if not is_transitioning:
+				continuous_effect_active = false)
 func _kill_transitions():
 	for tween in [transition_tween, single_segment_fade_tween]:
 		if tween: tween.kill()

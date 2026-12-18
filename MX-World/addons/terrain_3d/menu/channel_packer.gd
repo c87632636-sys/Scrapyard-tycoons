@@ -38,7 +38,10 @@ func pack_textures_popup() -> void:
 		return
 	window = (load(WINDOW_SCENE) as PackedScene).instantiate()
 	window.close_requested.connect(_on_close_requested)
-	window.window_input.connect(func(event: InputEvent): if event is InputEventKey: if event.pressed and event.keycode == KEY_ESCAPE: _on_close_requested())
+	window.window_input.connect(func(event: InputEvent):
+		if event is InputEventKey:
+			if event.pressed and event.keycode == KEY_ESCAPE:
+				_on_close_requested())
 	window.find_child("CloseButton").pressed.connect(_on_close_requested)
 	status_label = window.find_child("StatusLabel") as Label
 	invert_green_checkbox = window.find_child("InvertGreenChannelCheckBox") as CheckBox

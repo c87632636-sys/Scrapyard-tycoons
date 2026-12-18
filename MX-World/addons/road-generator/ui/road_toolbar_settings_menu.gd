@@ -59,12 +59,14 @@ func populate_connector() -> void:
 				exportvar.allow_greater = true
 				exportvar.step = 0.01
 				exportvar.value = _connector.get(_prop.name)
-				exportvar.value_changed.connect(func(_value: float): _connector.set(_prop.name, _value))
+				exportvar.value_changed.connect(func(_value: float):
+					_connector.set(_prop.name, _value))
 				add_exportvar_row(_prop.name, exportvar)
 			TYPE_BOOL:
 				var exportvar: CheckBox = CheckBox.new()
 				exportvar.button_pressed = _connector.get(_prop.name)
-				exportvar.toggled.connect(func(_state: bool): _connector.set(_prop.name, _state))
+				exportvar.toggled.connect(func(_state: bool):
+					_connector.set(_prop.name, _state))
 				add_exportvar_row(_prop.name, exportvar)
 func add_exportvar_row(name: String, control: Control) -> void:
 	var label = Label.new()

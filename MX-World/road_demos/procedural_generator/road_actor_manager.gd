@@ -7,7 +7,7 @@ var _stashed_vehicles: Array = []
 func _ready():
 	if road_actor_scenes.is_empty():
 		push_error("Road Actor Scenes are empty in ", name, ". No actor will be created")
-		return null
+		return
 func add_actor(pos: Vector3, lane: RoadLane = null) -> Node3D:
 	if vehicles_max >= 0 && get_actor_count() >= vehicles_max:
 		if DEBUG_OUT:

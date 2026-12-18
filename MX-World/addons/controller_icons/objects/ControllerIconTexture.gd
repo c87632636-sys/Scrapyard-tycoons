@@ -100,20 +100,27 @@ func _on_input_type_changed(input_type: int, controller: int):
 const _NULL_SIZE:= 2
 func _get_width() -> int:
 	if _can_be_shown():
-		var ret:= _textures.reduce(func(accum: int, texture: Texture2D): if texture: return accum + texture.get_width() return accum, 0)
+		var ret:= _textures.reduce(func(accum: int, texture: Texture2D):
+			if texture:
+				return accum + texture.get_width()
+			return accum, 0)
 		if _label_settings:
 			ret += max(0, _textures.size() - 1) * _text_size.x
 		return ret if ret > 0 else _NULL_SIZE
 	return _NULL_SIZE
 func _get_height() -> int:
 	if _can_be_shown():
-		var ret:= _textures.reduce(func(accum: int, texture: Texture2D): if texture: return max(accum, texture.get_height()) return accum, 0)
+		var ret:= _textures.reduce(func(accum: int, texture: Texture2D):
+			if texture:
+				return max(accum, texture.get_height())
+			return accum, 0)
 		if _label_settings and _textures.size() > 1:
 			ret = max(ret, _text_size.y)
 		return ret if ret > 0 else _NULL_SIZE
 	return _NULL_SIZE
 func _has_alpha() -> bool:
-	return _textures.any(func(texture: Texture2D): return texture.has_alpha())
+	return _textures.any(func(texture: Texture2D):
+		return texture.has_alpha())
 func _is_pixel_opaque(x, y) -> bool:
 	return true
 func _draw(to_canvas_item: RID, pos: Vector2, modulate: Color, transpose: bool):
@@ -216,7 +223,7 @@ func _get_rid():
 		if not _is_stitching_texture:
 			_stitch_texture()
 			if _is_stitching_texture:
-				return 0
+				return RID()
 		else:
-			return 0
-	return _texture_3d.get_rid() if not _textures.is_empty() else 0
+			return RID()
+	return _texture_3d.get_rid() if not _textures.is_empty() else RID()

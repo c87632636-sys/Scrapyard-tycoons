@@ -48,7 +48,8 @@ func populate(editor_interface: EditorInterface) -> void:
 	n_tree.set_column_expand(1, false)
 	n_tree.set_column_expand(2, false)
 	ControllerIcons._parse_input_actions()
-	var default_actions:= ControllerIcons._builtin_keys.map(func(value: String): return value.trim_prefix("input/"))
+	var default_actions:= ControllerIcons._builtin_keys.map(func(value: String):
+		return value.trim_prefix("input/"))
 	root = n_tree.create_item()
 	for data in ControllerIcons._custom_input_actions:
 		var child:= ControllerIcons_Item.new(n_tree, root, data, data in default_actions)
