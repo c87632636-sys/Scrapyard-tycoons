@@ -6,7 +6,7 @@ extends Node
 ##  3. gives the rider a cartoony black cel-shade outline.
 const PAIRS := [["Project Stampede", "MX World"], ["PROJECT STAMPEDE", "MX WORLD"], ["Stampede", "MX World"], ["STAMPEDE", "MX WORLD"], ["stampede", "mx world"]]
 const LOGO_DIR := "res://PROJECT_STAMPEDE_FILES/MX_WORLD/logos/"
-const LOGO_FILES := ["stampedelogo.png", "stampedecolorvomit2.png", "festivallogo.png"]
+const LOGO_FILES := ["stampedelogo.png", "stampedecolorvomit2.png", "festivallogo.png", "stagetexturebase.png", "mesazoneprops_mesazonedecorationatlas.png", "stampedeserverlogo2.png"]
 const OUTLINE_WIDTH := 0.045   # metres (scales a little with distance)
 var _acc := 0.0
 var _logo_tex := {}
@@ -20,7 +20,7 @@ func _ready() -> void:
 	get_tree().node_added.connect(_fix)
 
 func _load_logos() -> void:
-	for f in ["stampedeLogo.png", "StampedeColorVomit2.png", "FestivalLogo.png", "menu_watermark.png"]:
+	for f in ["stampedeLogo.png", "StampedeColorVomit2.png", "FestivalLogo.png", "menu_watermark.png", "stagetexturebase.png", "mesazoneprops_mesazonedecorationatlas.png", "StampedeServerLogo2.png"]:
 		var img := Image.load_from_file(LOGO_DIR + f)
 		if img == null or img.is_empty():
 			var t = load(LOGO_DIR + f) if ResourceLoader.exists(LOGO_DIR + f) else null

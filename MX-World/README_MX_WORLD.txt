@@ -8,4 +8,3 @@ MX WORLD  (Godot 4.4+/4.7, built from the original Project Stampede Alpha 0.1.5b
 - The generated free-roam world has been removed; play the original maps via Zone Explorer.
 - Add-ons: Windows DLLs for Terrain3D/GodotIK are in addons/. DebugDraw3D is a stub on Linux.
 Tested on Linux (Godot 4.7.2, Compatibility renderer): title, menu, machine select, event + HUD. Windows/Vulkan not tested.
-Known: 3D festival barrier banners still show the old name.
